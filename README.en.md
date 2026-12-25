@@ -1,0 +1,56 @@
+<img src="design/logo.svg" width="72" alt="">
+
+# Isobath
+
+[Русский](README.md)
+
+A desktop app that shows an SSH server as a small desktop. People who don't know Linux can see what is on a server and how much space it takes; experienced users get a full terminal. Windows 10 and 11 come first. The interface is in Russian only for now.
+
+![Server list with state, CPU, memory and disk](docs/servers.png)
+
+An isobath is a line of equal depth on a nautical chart. Isobath draws such a chart from each server's host key and uses it in the list and as the background of that server's desktop. Different servers get different charts, so they are hard to mix up, and if the key changes, so does the chart.
+
+## Status
+
+Work in progress: two stages out of five are done.
+
+- [x] Local PowerShell inside the app
+- [x] SSH with a key, an SSH agent or a password, import from `~/.ssh/config`
+- [x] Server list with groups, search and load, server terminal, reconnection
+- [ ] SFTP file explorer
+- [ ] Desktop windows, load charts, disk map
+- [ ] Windows installer
+
+Jump hosts (`ProxyJump`) and one-time codes are not supported yet.
+
+## Running
+
+Node.js 22.12 or newer is required. There is no installer yet.
+
+```powershell
+git clone https://github.com/kazuhaa99/isobath.git
+cd isobath
+npm install
+npm run dev
+```
+
+## What it does on your servers
+
+On launch Isobath connects to every server in the list. On each one it reads the load every three seconds (`/proc/stat`, `/proc/meminfo`, `df`) and, on connecting but at most once every six hours, measures folder sizes with `du` at the lowest priority. These commands are read-only, and the app never runs `sudo`.
+
+## Security
+
+- On first connection the app shows the host key fingerprint and waits for you to confirm it. Neither the user name nor the password is sent before that.
+- If the host key changes, the connection stops. A new key is never accepted automatically.
+- Only the path to your private key is stored. Passwords and passphrases are encrypted by the system (Electron safeStorage), or not saved at all if it can't do that.
+- The window is sandboxed, with no Node.js and no network access, and every request it makes is validated.
+- After a dropped connection a new shell opens; earlier commands are not repeated.
+- No telemetry. Passwords, keys and terminal output are never logged.
+
+## Development
+
+`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`. The last one needs Windows and Docker: test SSH servers run in containers that listen on 127.0.0.1 only.
+
+## License
+
+[MIT](LICENSE). IBM Plex fonts are under the [SIL Open Font License](design/src/vendor/licenses/ibm-plex-OFL.txt), Lucide icons under [ISC](design/src/vendor/licenses/lucide.txt).
