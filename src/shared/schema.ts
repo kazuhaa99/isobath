@@ -1,0 +1,64 @@
+import { z } from 'zod';
+import { Channel } from './ipc';
+
+/** Проверка аргументов каждого вызова. Лишние аргументы тоже считаются ошибкой. */
+
+const id = z.uuid();
+const size = z.strictObject({
+  cols: z.int().min(2).max(1000),
+  rows: z.int().min(1).max(1000),
+});
+/** Отпечаток SHA256 в base64 без хвостовых знаков «=». */
+const fingerprint = z.string().regex(/^[A-Za-z0-9+/]{43}$/);
+const secret = z.string().min(1).max(4096);
+/** Без управляющих символов: эти строки показываются на экране и уходят на сервер. */
+const line = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}]*$/u);
+
+export const serverDraft = z.strictObject({
+  name: line(80).min(1),
+  group: line(80),
+  host: line(253).regex(/^[^\s/@]+$/),
+  port: z.int().min(1).max(65535),
+  user: line(64).regex(/^\S+$/),
+  auth: z.enum(['key', 'agent', 'password']),
+  keyPath: line(1024).min(1).nullable(),
+}).refine((draft) => draft.auth !== 'key' || draft.keyPath !== null);
+
+/** Больше этого за один раз не вставить: защита от случайной вставки огромного файла. */
+export const MAX_INPUT = 1_000_000;
+
+export const invokeSchemas = {
+  [Channel.appInfo]: z.tuple([]),
+  [Channel.clipboardRead]: z.tuple([]),
+  [Channel.clipboardWrite]: z.tuple([z.string().max(10_000_000)]),
+
+  [Channel.serversList]: z.tuple([]),
+  [Channel.serversRemove]: z.tuple([id]),
+  [Channel.serversConnect]: z.tuple([id]),
+  [Channel.serversDisconnect]: z.tuple([id]),
+  [Channel.serversSecret]: z.tuple([id, secret, z.boolean()]),
+  [Channel.serversTrustKey]: z.tuple([id, fingerprint]),
+  [Channel.serversImport]: z.tuple([]),
+  [Channel.serversPickKey]: z.tuple([]),
+
+  [Channel.checkStart]: z.tuple([id, serverDraft, id.nullable()]),
+  [Channel.checkTrust]: z.tuple([id, fingerprint]),
+  [Channel.checkSecret]: z.tuple([id, secret, z.boolean()]),
+  [Channel.checkSave]: z.tuple([id]),
+  [Channel.checkCancel]: z.tuple([id]),
+
+  [Channel.terminalOpenLocal]: z.tuple([id, size]),
+  [Channel.terminalOpenServer]: z.tuple([id, id, z.enum(['shell', 'pwsh']), size]),
+} as const;
+
+export const sendSchemas = {
+  [Channel.terminalInput]: z.tuple([id, z.string().min(1).max(MAX_INPUT)]),
+  [Channel.terminalResize]: z.tuple([id, size]),
+  [Channel.terminalAck]: z.tuple([id, z.int().min(1).max(50_000_000)]),
+  [Channel.terminalClose]: z.tuple([id]),
+} as const;
+
+export type InvokeChannel = keyof typeof invokeSchemas;
+export type SendChannel = keyof typeof sendSchemas;
+export type InvokeArgs<C extends InvokeChannel> = z.infer<(typeof invokeSchemas)[C]>;
+export type SendArgs<C extends SendChannel> = z.infer<(typeof sendSchemas)[C]>;

@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+design/isobath-maket.html linguist-generated
+design/src/vendor/** linguist-vendored

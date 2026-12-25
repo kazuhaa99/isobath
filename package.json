@@ -1,0 +1,68 @@
+{
+  "name": "isobath",
+  "productName": "Isobath",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Настольное приложение, в котором SSH-сервер выглядит как рабочий стол",
+  "keywords": [
+    "ssh",
+    "sftp",
+    "terminal",
+    "electron",
+    "server",
+    "devops"
+  ],
+  "license": "MIT",
+  "author": "kazuhaa99",
+  "homepage": "https://github.com/kazuhaa99/isobath#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kazuhaa99/isobath.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kazuhaa99/isobath/issues"
+  },
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "ssh2": "^2.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@playwright/test": "1.66",
+    "@types/d3-contour": "^3.0.6",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ssh2": "^1.15.6",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-unicode11": "^0.9.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "d3-contour": "^4.0.3",
+    "electron": "^45.8.2",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

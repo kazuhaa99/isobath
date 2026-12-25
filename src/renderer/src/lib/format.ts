@@ -1,0 +1,24 @@
+import { plural } from './text';
+
+const GB = 1024 ** 3;
+
+/** 62,5 · 352 · 0,4 */
+export function gigabytes(bytes: number): string {
+  const value = bytes / GB;
+  return value.toLocaleString('ru', { maximumFractionDigits: value >= 100 ? 0 : 1 });
+}
+
+export const percent = (share: number): string => `${Math.round(share * 100)} %`;
+
+/** «23 декабря, 18:40», а для сегодняшнего дня «сегодня, 18:40». */
+export function moment(at: number, now = Date.now()): string {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === new Date(now).toDateString()) return `сегодня, ${time}`;
+  return `${date.toLocaleDateString('ru', { day: 'numeric', month: 'long' })}, ${time}`;
+}
+
+/** Отпечаток группами по восемь знаков: так его легче сверять глазами. */
+export const spaced = (fingerprint: string): string => fingerprint.match(/.{1,8}/g)?.join(' ') ?? fingerprint;
+
+export const count = (n: number, one: string, few: string, many: string): string => `${n.toLocaleString('ru')} ${plural(n, one, few, many)}`;

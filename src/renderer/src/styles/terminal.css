@@ -1,0 +1,48 @@
+.term { background: var(--term); border-color: #0A141D; color: var(--term-ink); }
+.term .bar { height: 40px; align-items: flex-end; padding-top: 4px; color: var(--term-dim); }
+.term .bar > .i { margin-bottom: 8px; }
+.term.active .bar .name { margin: 0 8px 6px 0; color: #fff; }
+.term .icon-btn { color: var(--term-dim); }
+.term .icon-btn:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.term .bar .icon-btn { margin-bottom: 4px; }
+.term :focus-visible { outline-color: #8CBCF5; }
+
+.tt { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 8px 8px 0 0; font-weight: 500; }
+.tt:hover { color: #fff; }
+.tt.loc[aria-selected="true"] { background: var(--place-local); color: #fff; }
+.tt.srv[aria-selected="true"] { background: var(--place-server); color: #fff; }
+.tts { display: flex; gap: 2px; }
+
+/* Где выполняется команда: видно всегда, даже когда вкладка одна. */
+.where { flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 12px; color: #fff; }
+.where.loc { background: var(--place-local); }
+.where.srv { background: var(--place-server); }
+.where.lost { background: #7A3505; }
+.where button { padding: 0 8px; border-radius: 4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.where button:hover { background: rgba(255, 255, 255, .12); }
+.where .shell { margin-inline-start: auto; font-family: var(--mono); color: rgba(255, 255, 255, .82); }
+
+.screen { flex: 1; min-height: 0; padding: 12px 4px 8px 16px; }
+.term-host { width: 100%; height: 100%; }
+
+.strip {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 8px 8px 8px 16px; background: var(--term-raised); border-top: 1px solid var(--term-line);
+  animation: rise var(--base) var(--ease);
+}
+
+.term-empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: 8px; padding: 24px 40px; background: var(--term);
+}
+.term-empty > .i { width: 24px; height: 24px; color: #F0AE6E; }
+.term-empty p { max-width: 52ch; margin-bottom: 8px; color: var(--term-dim); }
+
+.find {
+  position: absolute; top: 8px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 2px;
+  padding: 4px; border: 1px solid var(--term-line); border-radius: 8px; background: var(--term-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .32); animation: rise var(--fast) var(--ease);
+}
+.find input { width: 220px; height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--term); outline-offset: -1px; user-select: text; }
+.find input::placeholder { color: var(--term-dim); }
+.find .count { min-width: 84px; padding: 0 8px; font-size: 12px; color: var(--term-dim); font-variant-numeric: tabular-nums; }

@@ -1,0 +1,48 @@
+:root {
+  --bg: #EEF2F5;
+  --desk: #C6D4DD;
+  --surface: #FFFFFF;
+  --surface-2: #F6F9FA;
+  --ink: #12212E;
+  --ink-2: #455868;
+  --ink-3: #5A6C7C;
+  --line: rgba(18, 33, 46, .11);
+  --line-strong: rgba(18, 33, 46, .22);
+  --hover: rgba(23, 64, 95, .06);
+  --pressed: rgba(23, 64, 95, .11);
+  --action: #1D5BD6;
+  --action-hover: #174CB5;
+  --action-soft: #E6EEFB;
+  --warn: #A34707;
+  --warn-soft: #FAEFE4;
+
+  --term: #0E1B27;
+  --term-raised: #16293A;
+  --term-line: rgba(138, 160, 177, .24);
+  --term-ink: #D6E2EA;
+  --term-dim: #8AA0B1;
+  --place-local: #33475A;
+  --place-server: #1D4C74;
+
+  --c-system: #17405F;
+  --c-docker: #2F73E0;
+  --c-data: #86B7F2;
+  --c-logs: #E8852B;
+  --c-home: #118A8A;
+  --c-rest: #93A4B1;
+  --c-free: #DCE5EB;
+
+  --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+
+  --r-win: 10px;
+  --r-ctl: 6px;
+
+  --shadow-win: 0 2px 4px rgba(18, 48, 72, .10), 0 14px 36px rgba(18, 48, 72, .20);
+
+  /* Движение: 120–250 мс, только transform и opacity */
+  --fast: 120ms;
+  --base: 180ms;
+  --slow: 240ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

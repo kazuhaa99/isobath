@@ -1,0 +1,70 @@
+.app { height: 100%; display: flex; flex-direction: column; }
+
+/* За полосу тянут окно, справа Windows рисует свои кнопки. */
+.top {
+  flex: none; height: 40px; display: flex; align-items: stretch; background: var(--bg);
+  padding-inline-end: 146px; app-region: drag;
+}
+.top button { app-region: no-drag; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; font-size: 14px; font-weight: 600; }
+.brand svg { width: 18px; height: 18px; border-radius: 5px; }
+.tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; padding-inline-start: 8px; overflow: auto hidden; scrollbar-width: none; }
+.tabs > * { flex: none; }
+.tab {
+  height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
+  border-radius: 8px 8px 0 0; color: var(--ink-2); font-weight: 500;
+}
+.tab:hover { background: var(--hover); color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--desk); color: var(--ink); }
+
+.tab > [role="tab"] { height: 100%; display: flex; align-items: center; gap: 8px; }
+.tab .x { width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; color: var(--ink-3); }
+.tab .x:hover { background: var(--pressed); color: var(--ink); }
+.tab .x .i { width: 14px; height: 14px; }
+.tab.plain[aria-selected="true"] { background: var(--surface); }
+
+.place { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.desk { flex: 1; min-height: 0; position: relative; padding: 24px; display: flex; }
+.sea { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.win {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid rgba(18, 33, 46, .16); border-radius: var(--r-win);
+  box-shadow: var(--shadow-win); animation: rise 200ms var(--ease) backwards;
+}
+.bar { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; color: var(--ink-2); }
+.bar .name { font-weight: 600; }
+.win.active .bar .name { color: var(--ink); }
+
+/* Нижняя панель */
+.dock { flex: none; height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--bg); border-top: 1px solid var(--line); position: relative; }
+.dock.lost { background: var(--warn-soft); border-top-color: #E3C3A6; }
+.dock .thumb { width: 40px; height: 36px; }
+.dock strong { display: block; font-weight: 600; line-height: 18px; }
+.dock .state { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.dock.lost .state { color: var(--warn); font-weight: 500; }
+.dock .btn { animation: appear var(--base) var(--ease); }
+.thumb { flex: none; display: block; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--desk); }
+.thumb canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Сообщение посреди стола */
+.panel {
+  position: relative; margin: auto; width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 32px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  background: var(--surface); border-radius: 12px; border: 1px solid rgba(18, 33, 46, .16); box-shadow: var(--shadow-win);
+  animation: rise 200ms var(--ease) backwards;
+}
+.panel > .i { width: 24px; height: 24px; margin-bottom: 4px; color: var(--ink-3); }
+.panel.bad > .i { color: var(--warn); }
+.panel p { color: var(--ink-2); }
+.panel .acts { margin-top: 12px; }
+.panel form { width: 100%; display: grid; gap: 12px; margin-top: 8px; }
+.over { position: absolute; inset: 0; z-index: 5; display: flex; padding: 24px; background: rgba(198, 212, 221, .72); animation: appear var(--fast) var(--ease); }
+
+.keys { width: 100%; display: grid; gap: 12px; margin: 8px 0; }
+.keys > div { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; align-items: center; }
+.keys .thumb { width: 120px; height: 72px; grid-row: span 2; }
+.keys b { font-weight: 500; align-self: end; }
+.keys .mono { align-self: start; font-size: 13px; line-height: 20px; user-select: text; }
+
+.body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
