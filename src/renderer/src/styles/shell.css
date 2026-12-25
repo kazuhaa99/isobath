@@ -18,6 +18,8 @@
 .tab[aria-selected="true"] { background: var(--desk); color: var(--ink); }
 
 .tab > [role="tab"] { height: 100%; display: flex; align-items: center; gap: 8px; }
+.tab:focus-visible, .tab:has(> [role="tab"]:focus-visible) { outline: 2px solid var(--action); outline-offset: -2px; }
+.tab > [role="tab"]:focus-visible { outline: none; }
 .tab .x { width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; color: var(--ink-3); }
 .tab .x:hover { background: var(--pressed); color: var(--ink); }
 .tab .x .i { width: 14px; height: 14px; }
@@ -29,8 +31,8 @@
 
 .win {
   position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--surface); border: 1px solid rgba(18, 33, 46, .16); border-radius: var(--r-win);
-  box-shadow: var(--shadow-win); animation: rise 200ms var(--ease) backwards;
+  background: var(--surface); border: 1px solid var(--line-win); border-radius: var(--r-win);
+  box-shadow: var(--shadow-win); animation: rise var(--enter) var(--ease) backwards;
 }
 .bar { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; color: var(--ink-2); }
 .bar .name { font-weight: 600; }
@@ -38,8 +40,10 @@
 
 /* Нижняя панель */
 .dock { flex: none; height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--bg); border-top: 1px solid var(--line); position: relative; }
-.dock.lost { background: var(--warn-soft); border-top-color: #E3C3A6; }
+.dock.lost { background: var(--warn-soft); border-top-color: var(--warn-line); }
 .dock .thumb { width: 40px; height: 36px; }
+/* Ширина самой длинной строки состояния: кнопка рядом не ездит при отсчёте. */
+.dock > div { min-width: 208px; }
 .dock strong { display: block; font-weight: 600; line-height: 18px; }
 .dock .state { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
 .dock.lost .state { color: var(--warn); font-weight: 500; }
@@ -51,15 +55,17 @@
 .panel {
   position: relative; margin: auto; width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 32px;
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  background: var(--surface); border-radius: 12px; border: 1px solid rgba(18, 33, 46, .16); box-shadow: var(--shadow-win);
-  animation: rise 200ms var(--ease) backwards;
+  background: var(--surface); border-radius: 12px; border: 1px solid var(--line-win); box-shadow: var(--shadow-win);
+  animation: rise var(--enter) var(--ease) backwards;
 }
 .panel > .i { width: 24px; height: 24px; margin-bottom: 4px; color: var(--ink-3); }
 .panel.bad > .i { color: var(--warn); }
 .panel p { color: var(--ink-2); }
 .panel .acts { margin-top: 12px; }
+.panel form .acts { margin-top: 0; }
+.panel.wide { width: min(640px, 100%); }
 .panel form { width: 100%; display: grid; gap: 12px; margin-top: 8px; }
-.over { position: absolute; inset: 0; z-index: 5; display: flex; padding: 24px; background: rgba(198, 212, 221, .72); animation: appear var(--fast) var(--ease); }
+.over { position: absolute; inset: 0; z-index: 5; display: flex; padding: 24px; background: var(--veil); animation: appear var(--fast) var(--ease); }
 
 .keys { width: 100%; display: grid; gap: 12px; margin: 8px 0; }
 .keys > div { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; align-items: center; }

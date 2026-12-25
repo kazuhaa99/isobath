@@ -118,9 +118,25 @@ test('смена ключа сервера останавливает подкл
   expect(log).toContain('[preauth]');
   expect(log).not.toMatch(/Accepted|Failed|Invalid user/);
 
+  /* Предупреждение можно отложить: история терминала видна, но связи по-прежнему нет. */
+  await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /другой ключ/ })).toBeHidden();
+  await expect(page.getByText('Ключ сервера изменился')).toBeVisible();
+  await page.getByRole('button', { name: 'Сравнить ключи' }).click();
+
+  /* Пока человек сверял отпечаток, ключ сменился ещё раз: старый ответ не принимается. */
   const trust = page.getByRole('button', { name: 'Доверять новому ключу' });
+  const compared = page.getByLabel('Новый отпечаток сверен и совпадает');
   await expect(trust).toBeDisabled();
-  await page.getByLabel('Новый отпечаток сверен и совпадает').check();
+  await compared.check();
+  await server.changeKey();
+  const latest = await server.fingerprint();
+  await trust.click();
+  await expect(page.getByText('Ключ сервера изменился ещё раз. Сверьте новый отпечаток.')).toBeVisible();
+  await expect(compared).not.toBeChecked();
+  expect((await page.locator('.keys .mono').last().innerText()).replaceAll(' ', '')).toBe(latest);
+
+  await compared.check();
   await trust.click();
   await expect(page.getByText(/На связи/)).toBeVisible();
 });
@@ -265,12 +281,34 @@ test('вход через SSH-агент', async ({ data, server }) => {
   agent.close();
 });
 
+test('в узком окне ничего не уходит за край', async ({ app, page, running, server, keyPath }) => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(960, 700));
+  await page.getByRole('button', { name: 'Добавить сервер' }).click();
+  await page.getByLabel('Адрес', { exact: true }).fill('127.0.0.1');
+  await page.getByLabel('Порт', { exact: true }).fill(String(server.port));
+  await page.getByLabel('Пользователь', { exact: true }).fill(USER);
+  await page.getByLabel('Файл ключа', { exact: true }).fill(keyPath);
+  await page.getByRole('button', { name: 'Проверить' }).click();
+  await expect(page.locator('.cmd')).toBeVisible();
+  const sticksOut = (inner: string, outer: string) =>
+    page.evaluate(([a, b]) => document.querySelector(a as string)!.getBoundingClientRect().right - document.querySelector(b as string)!.getBoundingClientRect().right, [inner, outer]);
+  expect(await sticksOut('.cmd', '.key')).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Отпечаток совпадает' }).click();
+  await page.getByRole('button', { name: 'Сохранить и открыть' }).click();
+  await running.shell.waitFor(/\$ /);
+  await page.getByRole('tab', { name: 'Серверы' }).click();
+  await expect(page.getByRole('img', { name: /Свободно/ })).toBeVisible();
+  expect(await sticksOut('.seg', '.srow')).toBeLessThan(0);
+  expect(await page.evaluate(() => document.querySelector('.servers')!.scrollWidth <= document.querySelector('.servers')!.clientWidth)).toBe(true);
+});
+
 test('импорт берёт серверы из ~/.ssh/config', async ({ data }) => {
   await writeFile(path.join(data, 'home', '.ssh', 'config'), 'Host shop\n  HostName 192.0.2.10\n  User ivan\n  Port 2222\n  IdentityFile ~/.ssh/id_shop\n\nHost inside\n  HostName 192.0.2.20\n  ProxyJump shop\n');
   const running = await Running.start(data);
   const { page } = running;
   await page.getByRole('button', { name: 'Добавить сервер' }).click();
   await expect(page.getByRole('button', { name: /inside/ })).toBeDisabled();
+  await expect(page.getByText('Подключение через другой сервер пока не поддерживается')).toBeVisible();
   await page.getByRole('button', { name: /shop/ }).click();
   await expect(page.getByLabel('Адрес', { exact: true })).toHaveValue('192.0.2.10');
   await expect(page.getByLabel('Порт', { exact: true })).toHaveValue('2222');

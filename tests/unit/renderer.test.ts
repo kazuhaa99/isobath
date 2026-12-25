@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hostKey } from '../../src/renderer/src/lib/format';
 import { buildSea } from '../../src/renderer/src/lib/sea';
 import { plural } from '../../src/renderer/src/lib/text';
 import { cleanPaste, needsConfirm, pasteLines } from '../../src/renderer/src/terminal/paste';
@@ -25,6 +26,13 @@ describe('вставка', () => {
 it('склоняет числа', () => {
   const lines = [1, 2, 5, 11, 12, 21, 22, 25, 111, 101].map((n) => `${n} ${plural(n, 'строка', 'строки', 'строк')}`);
   expect(lines).toEqual(['1 строка', '2 строки', '5 строк', '11 строк', '12 строк', '21 строка', '22 строки', '25 строк', '111 строк', '101 строка']);
+});
+
+it('команда сверки подходит к виду ключа, а для незнакомого её нет', () => {
+  expect(hostKey('ssh-rsa')).toEqual({ name: 'RSA', file: 'ssh_host_rsa_key.pub' });
+  expect(hostKey('ecdsa-sha2-nistp256').file).toBe('ssh_host_ecdsa_key.pub');
+  expect(hostKey('ssh-ed25519').name).toBe('ED25519');
+  expect(hostKey('что-то новое; rm').file).toBeNull();
 });
 
 describe('карта глубин', () => {

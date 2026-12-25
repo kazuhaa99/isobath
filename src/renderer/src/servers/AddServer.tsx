@@ -6,7 +6,7 @@ import { Field } from '../components/Field';
 import { SecretForm } from '../components/SecretForm';
 import { SeaMap } from '../components/SeaMap';
 import { KeyChanged } from '../desk/ServerPanel';
-import { spaced } from '../lib/format';
+import { hostKey, spaced } from '../lib/format';
 import { serverStore } from './store';
 
 interface Props {
@@ -58,7 +58,7 @@ function draftOf(form: Form): ServerDraft | null {
 export function AddServer({ editing, onDone, onCancel }: Props) {
   const [form, setForm] = useState<Form>(() => (editing ? formOf(editing) : EMPTY));
   const [showMistakes, setShowMistakes] = useState(false);
-  const [candidates, setCandidates] = useState<ImportCandidate[]>([]);
+  const [candidates, setCandidates] = useState<ImportCandidate[] | null>(editing ? [] : null);
   const [check, setCheck] = useState<{ id: string; state: CheckState | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const checkId = useRef<string | null>(null);
@@ -66,7 +66,7 @@ export function AddServer({ editing, onDone, onCancel }: Props) {
   const groups = [...new Set((serverStore.get() ?? []).map(({ group }) => group).filter(Boolean))];
 
   useEffect(() => {
-    if (!editing) void window.isobath.servers.importCandidates().then((result) => result.ok && setCandidates(result.value));
+    if (!editing) void window.isobath.servers.importCandidates().then((result) => setCandidates(result.ok ? result.value : []));
   }, [editing]);
 
   useEffect(() => {
@@ -109,6 +109,9 @@ export function AddServer({ editing, onDone, onCancel }: Props) {
     <Field label={label} {...options} mistake={wrong[key]} value={form[key]} onChange={(event) => change({ [key]: event.target.value })} />
   );
 
+  /* Список из ~/.ssh/config стоит над полями: ждём его, чтобы форма не съехала вниз под рукой. */
+  if (candidates === null) return <main className="add" aria-busy="true" />;
+
   return (
     <main className="add">
       <form
@@ -123,20 +126,23 @@ export function AddServer({ editing, onDone, onCancel }: Props) {
           <div className="imports">
             <p>Найдены в ~/.ssh/config</p>
             <ul>
-              {candidates.map((candidate) => (
+              {candidates.map((candidate) => {
+                const chosen = form.name === candidate.name && form.host === candidate.host;
+                return (
                 <li key={candidate.name}>
                   <button
                     type="button"
                     disabled={candidate.blocked !== null}
-                    title={candidate.blocked ?? undefined}
-                    aria-pressed={form.name === candidate.name && form.host === candidate.host}
+                    aria-pressed={chosen}
                     onClick={() => change({ name: candidate.name, host: candidate.host, port: String(candidate.port), user: candidate.user, auth: candidate.keyPath ? 'key' : 'agent', keyPath: candidate.keyPath ?? '' })}
                   >
                     <b className="ellipsis">{candidate.name}</b>
-                    <span className="mono muted ellipsis">{candidate.blocked ?? `${candidate.user}@${candidate.host}`}</span>
+                    {candidate.blocked ? <span className="why">{candidate.blocked}</span> : <span className="mono muted ellipsis">{`${candidate.user}@${candidate.host}`}</span>}
+                    {chosen && <Check className="i" aria-hidden="true" />}
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         )}
@@ -173,7 +179,7 @@ export function AddServer({ editing, onDone, onCancel }: Props) {
         {form.auth === 'password' && <p className="muted">Пароль приложение спросит на шаге входа, когда ключ сервера уже подтверждён.</p>}
         <div className="acts">
           <button type="submit" className={check ? 'btn' : 'btn primary'}>
-            {check ? 'Проверить заново' : 'Проверить'}
+            Проверить
           </button>
           <button type="button" className="btn" onClick={onCancel}>
             Отменить
@@ -181,7 +187,7 @@ export function AddServer({ editing, onDone, onCancel }: Props) {
         </div>
       </form>
       <div className="add-r">
-        {check ? <Steps key={check.id} id={check.id} state={check.state} name={form.name.trim() || form.host.trim()} saveLabel={editing ? 'Сохранить' : 'Сохранить и открыть'} problem={problem} onSave={() => void save()} onProblem={setProblem} /> : <Intro />}
+        {check ? <Steps key={check.id} id={check.id} state={check.state} name={form.name.trim() || form.host.trim()} saveLabel={editing ? 'Сохранить' : 'Сохранить и открыть'} problem={problem} onSave={() => void save()} onCancel={onCancel} onProblem={setProblem} /> : <Intro />}
       </div>
     </main>
   );
@@ -227,10 +233,11 @@ interface StepsProps {
   saveLabel: string;
   problem: string | null;
   onSave: () => void;
+  onCancel: () => void;
   onProblem: (message: string) => void;
 }
 
-function Steps({ id, state, name, saveLabel, problem, onSave, onProblem }: StepsProps) {
+function Steps({ id, state, name, saveLabel, problem, onSave, onCancel, onProblem }: StepsProps) {
   const { reach, key, login, admin } = state ?? { reach: { status: 'busy' as const }, key: { status: 'wait' as const }, login: { status: 'wait' as const }, admin: { status: 'wait' as const } };
   const trust = async (fingerprint: string): Promise<void> => {
     const result = await window.isobath.check.trust(id, fingerprint);
@@ -257,15 +264,18 @@ function Steps({ id, state, name, saveLabel, problem, onSave, onProblem }: Steps
             </div>
             <div className="in">
               <div>
-                <p>Отпечаток SHA256, ключ {key.type.replace(/^ssh-/, '').toUpperCase()}</p>
+                <p>Отпечаток SHA256, ключ {hostKey(key.type).name}</p>
                 <p className="fp">{spaced(key.fingerprint)}</p>
               </div>
-              <p>Сравните отпечаток с тем, что прислал хостинг или администратор. Если есть доступ к серверу другим путём, выполните на нём:</p>
-              <Command text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
+              <p>Сравните отпечаток с тем, что прислал хостинг или администратор.{hostKey(key.type).file && ' Если есть доступ к серверу другим путём, выполните на нём:'}</p>
+              {hostKey(key.type).file && <Command text={`ssh-keygen -lf /etc/ssh/${hostKey(key.type).file}`} />}
               <p>Карта нарисована из этого ключа и станет фоном рабочего стола. Если ключ сменится, изменится и она, а приложение остановит подключение.</p>
               <div className="acts">
                 <button type="button" className="btn primary" onClick={() => void trust(key.fingerprint)}>
                   Отпечаток совпадает
+                </button>
+                <button type="button" className="btn" onClick={onCancel}>
+                  Отменить
                 </button>
               </div>
             </div>
@@ -273,7 +283,7 @@ function Steps({ id, state, name, saveLabel, problem, onSave, onProblem }: Steps
         </Step>
       ) : key.status === 'changed' ? (
         <Step mark="bad" number={2} title="Ключ сервера изменился">
-          <KeyChanged name={name} expected={key.expected} actual={key.actual} onTrust={() => trust(key.actual)} />
+          <KeyChanged name={name} expected={key.expected} actual={key.actual} onClose={onCancel} onTrust={async () => { await trust(key.actual); return null; }} />
         </Step>
       ) : (
         <Step mark={key.status === 'ok' ? 'done' : 'wait'} number={2} title={key.status === 'ok' ? 'Ключ сервера подтверждён' : 'Ключ сервера'}>

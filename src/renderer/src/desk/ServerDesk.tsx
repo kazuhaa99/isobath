@@ -1,10 +1,10 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ServerView } from '../../../shared/servers';
 import { Countdown } from '../components/Countdown';
 import { SeaMap } from '../components/SeaMap';
 import { TerminalWindow } from '../terminal/TerminalWindow';
 import { type DeskTab, deskOf } from './desks';
-import { playOpening } from './opening';
+import { playOpening, useFirstEntrance } from './opening';
 import { ServerPanel } from './ServerPanel';
 
 const LABELS: Record<Exclude<DeskTab, 'shell'>, string> = { pwsh: 'PowerShell на сервере', local: 'Этот компьютер' };
@@ -13,8 +13,17 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
   const desk = deskOf(server.id);
   const [tab, setTab] = useState<DeskTab>('shell');
   const [pwshOpen, setPwshOpen] = useState(() => desk.has('pwsh'));
+  const place = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLElement>(null);
   const { state, facts } = server;
+
+  /* До playOpening: раскрытие из списка должно остаться. */
+  useFirstEntrance(place, server.id);
+
+  /* Предупреждение о ключе можно убрать со стола и вернуть кнопкой на нижней панели. */
+  const keyChanged = state.kind === 'key-changed';
+  const [aside, setAside] = useState(false);
+  useEffect(() => { if (!keyChanged) setAside(false); }, [keyChanged]);
 
   useLayoutEffect(() => {
     const sea = area.current?.querySelector<HTMLElement>('.sea');
@@ -26,10 +35,10 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
   const tabs = ready
     ? (['shell', ...(pwshOpen ? (['pwsh'] as const) : []), 'local'] as const).map((key) => ({ key, label: key === 'shell' ? server.name : LABELS[key], session: desk.session(key) }))
     : [];
-  const needsPerson = state.kind !== 'online' && !(ready && (state.kind === 'offline' || state.kind === 'connecting'));
+  const needsPerson = state.kind !== 'online' && !(keyChanged && aside) && !(ready && (state.kind === 'offline' || state.kind === 'connecting'));
 
   return (
-    <div className="place">
+    <div className="place" ref={place}>
       <main className="desk" ref={area}>
         <SeaMap seed={server.fingerprint ?? server.id} />
         {ready && (
@@ -47,14 +56,14 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
             }
           />
         )}
-        {needsPerson && (ready ? <div className="over"><ServerPanel server={server} onEdit={onEdit} /></div> : <ServerPanel server={server} onEdit={onEdit} />)}
+        {needsPerson && (ready ? <div className="over"><ServerPanel server={server} onEdit={onEdit} onClose={() => setAside(true)} /></div> : <ServerPanel server={server} onEdit={onEdit} onClose={() => setAside(true)} />)}
       </main>
-      <Dock server={server} />
+      <Dock server={server} onCompare={keyChanged && aside ? () => setAside(false) : null} />
     </div>
   );
 }
 
-function Dock({ server }: { server: ServerView }) {
+function Dock({ server, onCompare }: { server: ServerView; onCompare: (() => void) | null }) {
   const { state } = server;
   const lost = (state.kind === 'offline' && state.dropped) || state.kind === 'key-changed';
   return (
@@ -69,9 +78,14 @@ function Dock({ server }: { server: ServerView }) {
           {describe(server)}
         </span>
       </div>
-      {state.kind === 'offline' && state.nextAttemptAt !== null && (
-        <button type="button" className="btn small" onClick={() => void window.isobath.servers.connect(server.id)}>
+      {state.kind === 'offline' && (
+        <button type="button" className="btn small" disabled={state.nextAttemptAt === null} onClick={() => void window.isobath.servers.connect(server.id)}>
           Подключиться сейчас
+        </button>
+      )}
+      {onCompare && (
+        <button type="button" className="btn small" onClick={onCompare}>
+          Сравнить ключи
         </button>
       )}
     </footer>

@@ -1,9 +1,9 @@
 import { Monitor, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Brand } from './components/Brand';
 import { SeaMap } from './components/SeaMap';
 import { closeDesk } from './desk/desks';
-import { openFrom } from './desk/opening';
+import { openFrom, useFirstEntrance } from './desk/opening';
 import { ServerDesk } from './desk/ServerDesk';
 import { AddServer } from './servers/AddServer';
 import { ServersView } from './servers/ServersView';
@@ -72,12 +72,18 @@ export function App() {
       )}
       {place.kind === 'edit' && <AddServer key={place.id} editing={find(place.id)} onDone={openServer} onCancel={() => setPlace({ kind: 'servers' })} />}
       {current && <ServerDesk key={current.id} server={current} onEdit={() => setPlace({ kind: 'edit', id: current.id })} />}
-      {place.kind === 'local' && (
-        <main className="desk">
-          <SeaMap seed="этот компьютер" />
-          <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session: local }]} active="local" onSelect={() => undefined} />
-        </main>
-      )}
+      {place.kind === 'local' && <LocalDesk session={local} />}
     </div>
+  );
+}
+
+function LocalDesk({ session }: { session: TerminalSession }) {
+  const desk = useRef<HTMLElement>(null);
+  useFirstEntrance(desk, 'local');
+  return (
+    <main className="desk" ref={desk}>
+      <SeaMap seed="этот компьютер" />
+      <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session }]} active="local" onSelect={() => undefined} />
+    </main>
   );
 }

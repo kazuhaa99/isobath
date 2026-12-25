@@ -26,6 +26,7 @@ h1 { font-size: 28px; line-height: 36px; font-weight: 500; letter-spacing: -.01e
 .srow { position: relative; border-bottom: 1px solid var(--line); }
 .srow > .srv-grid { width: 100%; min-height: 84px; transition: background-color var(--fast); }
 .srow > .srv-grid:hover { background: var(--surface-2); }
+.srow > .srv-grid:active { background: var(--pressed); }
 .srow > .srv-grid:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .srow > .icon-btn { position: absolute; right: 12px; top: 28px; }
 .srow .thumb { width: 88px; height: 56px; }
@@ -44,27 +45,39 @@ h1 { font-size: 28px; line-height: 36px; font-weight: 500; letter-spacing: -.01e
 .seg i:first-child { border-start-start-radius: 5px; border-end-start-radius: 5px; }
 .seg i:last-child { border-start-end-radius: 5px; border-end-end-radius: 5px; }
 
+/* Узкое окно, например половина экрана 1920: полоса диска уходит на вторую строку. */
+@media (max-width: 1180px) {
+  .srv-grid { grid-template-columns: 88px minmax(0, 1fr) minmax(190px, .8fr) 84px 72px; row-gap: 8px; }
+  .srv-grid > :last-child { grid-column: 2 / -1; }
+  .srow > .srv-grid { padding-block: 14px; }
+  .srow .thumb { grid-row: span 2; }
+}
+
 .add { flex: 1; min-height: 0; display: flex; background: var(--surface); }
 .add-l { flex: none; width: 520px; overflow: auto; padding: 32px 40px; display: flex; flex-direction: column; gap: 20px; }
 .add-r { flex: 1; min-width: 0; overflow: auto; padding: 32px 48px; background: var(--bg); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair.port { grid-template-columns: 1fr 96px; }
-.wrong, .field small.wrong { color: var(--warn); }
+.wrong, .field small.wrong, .panel .wrong { color: var(--warn); }
 .with-button { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: start; }
 .with-button .btn { height: 36px; margin-top: 24px; }
 .choice { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
 .choice label { height: 30px; display: grid; place-items: center; border-radius: 6px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
 .choice input { position: absolute; opacity: 0; pointer-events: none; }
-.choice label:has(:checked) { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(18, 48, 72, .2); }
+.imports button:active { background: var(--pressed); }
+.choice label:has(:checked) { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-ctl); }
 .choice label:has(:focus-visible) { outline: 2px solid var(--action); outline-offset: 1px; }
 
 .imports { border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
 .imports p { padding: 8px 12px 4px; color: var(--ink-2); }
 .imports ul { list-style: none; padding: 0; max-height: 168px; overflow: auto; scrollbar-width: thin; }
-.imports button { width: 100%; height: 32px; display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; padding: 0 12px; border-radius: 6px; }
+.imports button { width: 100%; min-height: 32px; display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 12px; border-radius: 6px; }
 .imports button:hover { background: var(--hover); }
+.imports button:focus-visible { outline-offset: -2px; }
 .imports button[aria-pressed="true"] { background: var(--action-soft); }
-.imports button:disabled { opacity: .6; pointer-events: none; }
+.imports button:disabled { pointer-events: none; }
+.imports button:disabled b { color: var(--ink-3); }
+.imports .why { grid-column: 2 / -1; font-size: 12px; line-height: 16px; color: var(--ink-2); }
 .imports b { font-weight: 500; }
 
 .intro { max-width: 560px; color: var(--ink-2); }
@@ -77,21 +90,22 @@ h1 { font-size: 28px; line-height: 36px; font-weight: 500; letter-spacing: -.01e
 .dot { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--bg); font-size: 12px; font-weight: 500; color: var(--ink-3); }
 .dot .i { width: 14px; height: 14px; stroke-width: 2.2; }
 .step.now .dot { border-color: var(--action); color: var(--action); }
-.step.done .dot { background: var(--c-system); border-color: var(--c-system); color: #fff; }
-.step.bad .dot { background: var(--warn); border-color: var(--warn); color: #fff; }
+.step.done .dot { background: var(--c-system); border-color: var(--c-system); color: var(--on-fill); }
+.step.bad .dot { background: var(--warn); border-color: var(--warn); color: var(--on-fill); }
 .step h2 { font-size: 15px; }
 .step.wait h2 { color: var(--ink-3); font-weight: 500; }
 .step > div > * { animation: rise var(--base) var(--ease); }
 .step p { color: var(--ink-2); overflow-wrap: anywhere; }
 .step .acts { margin-top: 16px; }
+.step form .acts { margin-top: 0; }
 .step form { display: grid; gap: 12px; max-width: 360px; margin-top: 8px; }
-.step .panel { width: 100% !important; margin: 12px 0 0; padding: 24px; box-shadow: none; }
+.step .panel { width: 100%; margin: 12px 0 0; padding: 24px; box-shadow: none; }
 
 .key { margin-top: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .key .pic { position: relative; height: 168px; border-bottom: 1px solid var(--line); }
 .key .in { display: grid; gap: 16px; padding: 20px 24px; }
 .key .acts { margin-top: 0; }
-.fp { font: 500 16px/26px var(--mono); color: var(--ink) !important; user-select: text; }
-.cmd { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 6px; background: var(--term); color: var(--term-ink); font: 400 12px/20px var(--mono); user-select: text; }
+.key .fp { font: 500 16px/26px var(--mono); color: var(--ink); user-select: text; }
+.cmd { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 6px; background: var(--term); color: var(--term-ink); font: 400 12px/20px var(--mono); overflow-wrap: anywhere; user-select: text; }
 .cmd .icon-btn { margin-inline-start: auto; color: var(--term-dim); }
-.cmd .icon-btn:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.cmd .icon-btn:hover { background: var(--fill-hover); color: var(--on-fill); }

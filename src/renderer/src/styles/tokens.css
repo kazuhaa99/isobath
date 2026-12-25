@@ -15,6 +15,16 @@
   --action-soft: #E6EEFB;
   --warn: #A34707;
   --warn-soft: #FAEFE4;
+  --warn-line: #E3C3A6;
+  --line-win: rgba(18, 33, 46, .16);
+  --veil: rgba(198, 212, 221, .72);
+  --backdrop: rgba(14, 27, 39, .38);
+
+  /* Текст и наведение на залитом фоне: кнопка действия, шаги, терминал */
+  --on-fill: #FFFFFF;
+  --on-fill-2: rgba(255, 255, 255, .82);
+  --fill-hover: rgba(255, 255, 255, .08);
+  --fill-hover-strong: rgba(255, 255, 255, .12);
 
   --term: #0E1B27;
   --term-raised: #16293A;
@@ -23,6 +33,10 @@
   --term-dim: #8AA0B1;
   --place-local: #33475A;
   --place-server: #1D4C74;
+  --place-lost: #7A3505;
+  --term-edge: #0A141D;
+  --term-focus: #8CBCF5;
+  --term-warn: #F0AE6E;
 
   --c-system: #17405F;
   --c-docker: #2F73E0;
@@ -39,10 +53,15 @@
   --r-ctl: 6px;
 
   --shadow-win: 0 2px 4px rgba(18, 48, 72, .10), 0 14px 36px rgba(18, 48, 72, .20);
+  --shadow-ctl: 0 1px 2px rgba(18, 48, 72, .2);
+  --shadow-menu: 0 12px 32px rgba(18, 48, 72, .22);
+  --shadow-dialog: 0 24px 64px rgba(18, 48, 72, .32);
+  --shadow-find: 0 8px 24px rgba(0, 0, 0, .32);
 
   /* Движение: 120–250 мс, только transform и opacity */
   --fast: 120ms;
   --base: 180ms;
+  --enter: 200ms;
   --slow: 240ms;
   --ease: cubic-bezier(.2, .7, .2, 1);
 }

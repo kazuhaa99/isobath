@@ -57,10 +57,16 @@ export class ServerManager {
   async trustChangedKey(id: string, fingerprint: string): Promise<void> {
     const connection = this.find(id);
     const { state, host, port } = connection.view();
-    const stale = new UserError({ code: 'not-allowed', message: 'Ключ сервера успел измениться ещё раз. Подключитесь заново и сверьте отпечаток.' });
-    if (state.kind !== 'key-changed' || state.actual !== fingerprint) throw stale;
-    const { key } = await probeHostKey({ host, port }, AbortSignal.timeout(20_000));
-    if (fingerprintOf(key) !== fingerprint) throw stale;
+    const again = new UserError({ code: 'not-allowed', message: 'Ключ сервера изменился ещё раз. Сверьте новый отпечаток.' });
+    if (state.kind !== 'key-changed' || state.actual !== fingerprint) throw again;
+    const { key } = await probeHostKey({ host, port }, AbortSignal.timeout(20_000)).catch(() => {
+      throw new UserError({ code: 'offline', message: 'Сервер не ответил, поэтому ключ не принят. Повторите, когда он будет на связи.' });
+    });
+    const actual = fingerprintOf(key);
+    if (actual !== fingerprint) {
+      connection.showActualKey(actual);
+      throw again;
+    }
     await this.knownHosts.trust(host, port, key);
     connection.connect();
   }

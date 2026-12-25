@@ -75,6 +75,11 @@ export class ServerConnection {
     this.connect();
   }
 
+  /** Пока человек сверял отпечаток, ключ сменился снова: показываем тот, что отвечает сейчас. */
+  showActualKey(actual: string): void {
+    if (this.state.kind === 'key-changed') this.setState({ ...this.state, actual });
+  }
+
   async openShell(program: ServerProgram, size: TerminalSize): Promise<{ process: TerminalProcess; title: string }> {
     if (!this.client) throw new UserError({ code: 'offline', message: 'Нет связи с сервером. Терминал откроется, когда она появится.' });
     const process = await openShell(this.client, program, size);

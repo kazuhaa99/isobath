@@ -8,7 +8,7 @@ import { SeaMap } from '../components/SeaMap';
 import { gigabytes, moment, percent } from '../lib/format';
 import { seaBitmap } from '../lib/sea-cache';
 import { DiskBar, DiskLegend } from './DiskBar';
-import { useServers } from './store';
+import { loadServers, useServers, useServersProblem } from './store';
 
 interface Props {
   onOpen: (server: ServerView, thumbnail: Element | null) => void;
@@ -21,10 +21,24 @@ const NO_GROUP = 'Без группы';
 
 export function ServersView({ onOpen, onAdd, onEdit, onRemoved }: Props) {
   const servers = useServers();
+  const problem = useServersProblem();
   const [query, setQuery] = useState('');
   const [removing, setRemoving] = useState<ServerView | null>(null);
 
-  if (servers === null) return <main className="servers" aria-busy="true" />;
+  if (servers === null) {
+    if (problem === null) return <main className="servers" aria-busy="true" />;
+    return (
+      <main className="servers">
+        <div className="sheet blank" role="alert">
+          <h1>Список серверов не открылся</h1>
+          <p>{problem}</p>
+          <button type="button" className="btn primary" onClick={() => void loadServers()}>
+            Повторить
+          </button>
+        </div>
+      </main>
+    );
+  }
   if (servers.length === 0) {
     return (
       <main className="servers">

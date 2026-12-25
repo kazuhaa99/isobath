@@ -21,4 +21,12 @@ export function moment(at: number, now = Date.now()): string {
 /** Отпечаток группами по восемь знаков: так его легче сверять глазами. */
 export const spaced = (fingerprint: string): string => fingerprint.match(/.{1,8}/g)?.join(' ') ?? fingerprint;
 
+/** Как назвать вид ключа человеку и в каком файле сервер его держит. Незнакомый вид показываем как есть. */
+export function hostKey(type: string): { name: string; file: string | null } {
+  if (type === 'ssh-ed25519') return { name: 'ED25519', file: 'ssh_host_ed25519_key.pub' };
+  if (type === 'ssh-rsa') return { name: 'RSA', file: 'ssh_host_rsa_key.pub' };
+  if (type.startsWith('ecdsa-sha2-')) return { name: 'ECDSA', file: 'ssh_host_ecdsa_key.pub' };
+  return { name: type, file: null };
+}
+
 export const count = (n: number, one: string, few: string, many: string): string => `${n.toLocaleString('ru')} ${plural(n, one, few, many)}`;

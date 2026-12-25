@@ -13,7 +13,7 @@ interface Props {
 export function SecretForm({ kind, wrong, onSubmit }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [remember, setRemember] = useState(false);
-  const canRemember = useAppInfo()?.canRemember ?? false;
+  const canRemember = useAppInfo()?.canRemember;
 
   useEffect(() => input.current?.focus(), []);
 
@@ -38,10 +38,10 @@ export function SecretForm({ kind, wrong, onSubmit }: Props) {
           <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
           Запомнить на этом компьютере
         </label>
-      ) : (
+      ) : canRemember === false && (
         <small className="muted">Система не может надёжно сохранить пароль, поэтому приложение спросит его при следующем запуске.</small>
       )}
-      <div className="acts" style={{ marginTop: 0 }}>
+      <div className="acts">
         <button type="submit" className="btn primary">
           Войти
         </button>

@@ -7,7 +7,7 @@ import { SeaMap } from '../components/SeaMap';
 import { spaced } from '../lib/format';
 
 /** Что видно на столе, пока связи нет или нужен человек. */
-export function ServerPanel({ server, onEdit }: { server: ServerView; onEdit: () => void }) {
+export function ServerPanel({ server, onEdit, onClose }: { server: ServerView; onEdit: () => void; onClose: () => void }) {
   const { state, id, name } = server;
   const connect = (): void => void window.isobath.servers.connect(id);
   const edit = (
@@ -79,7 +79,7 @@ export function ServerPanel({ server, onEdit }: { server: ServerView; onEdit: ()
         </section>
       );
     case 'key-changed':
-      return <KeyChanged expected={state.expected} actual={state.actual} name={name} onTrust={() => window.isobath.servers.trustKey(id, state.actual)} />;
+      return <KeyChanged expected={state.expected} actual={state.actual} name={name} onClose={onClose} onTrust={async () => { const result = await window.isobath.servers.trustKey(id, state.actual); return result.ok ? null : result.error.message; }} />;
   }
 }
 
@@ -87,14 +87,25 @@ interface KeyChangedProps {
   name: string;
   expected: string;
   actual: string;
-  onTrust: () => Promise<unknown>;
+  /** Возвращает, что пошло не так, или null. */
+  onTrust: () => Promise<string | null>;
+  onClose: () => void;
 }
 
 /** Подключение прервано. Принять новый ключ можно, но только осознанно и по отпечатку. */
-export function KeyChanged({ name, expected, actual, onTrust }: KeyChangedProps) {
-  const [compared, setCompared] = useState(false);
+export function KeyChanged({ name, expected, actual, onTrust, onClose }: KeyChangedProps) {
+  /* Галочка относится к конкретному отпечатку: сменился он – сверять заново. */
+  const [comparedKey, setComparedKey] = useState<string | null>(null);
+  const compared = comparedKey === actual;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const trust = async (): Promise<void> => {
+    setBusy(true);
+    setProblem(await onTrust());
+    setBusy(false);
+  };
   return (
-    <section className="panel bad" role="alert" style={{ width: 'min(640px, 100%)' }}>
+    <section className="panel bad wide" role="alert">
       <KeyRound className="i" aria-hidden="true" />
       <h2>Подключение остановлено: у {name} другой ключ</h2>
       <p>Так бывает после переустановки сервера. Но так же выглядит и подмена, когда вместо вашего сервера отвечает чужой. Пароль и ключ приложение не отправило.</p>
@@ -111,12 +122,16 @@ export function KeyChanged({ name, expected, actual, onTrust }: KeyChangedProps)
       </div>
       <p>Узнайте новый отпечаток у хостинга или администратора и сравните его с нижним.</p>
       <label className="check">
-        <input type="checkbox" checked={compared} onChange={(event) => setCompared(event.target.checked)} />
+        <input type="checkbox" checked={compared} onChange={(event) => setComparedKey(event.target.checked ? actual : null)} />
         Новый отпечаток сверен и совпадает
       </label>
+      {problem && <p className="wrong" role="alert">{problem}</p>}
       <div className="acts">
-        <button type="button" className="btn" disabled={!compared} onClick={() => void onTrust()}>
+        <button type="button" className="btn" disabled={!compared || busy} onClick={() => void trust()}>
           Доверять новому ключу
+        </button>
+        <button type="button" className="btn" onClick={onClose}>
+          Закрыть
         </button>
       </div>
     </section>

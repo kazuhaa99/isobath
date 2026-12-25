@@ -63,7 +63,7 @@ export class TerminalSession {
     fontWeightBold: 500,
     cursorBlink: false,
     scrollback: 10_000,
-    theme: terminalTheme,
+    theme: terminalTheme(),
   });
   private readonly fitter = new FitAddon();
   private readonly searcher = new SearchAddon();

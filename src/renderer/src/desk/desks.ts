@@ -1,6 +1,7 @@
 import type { ServerProgram } from '../../../shared/ipc';
 import { serverStore } from '../servers/store';
 import { TerminalSession } from '../terminal/session';
+import { forgetEntrance } from './opening';
 
 export type DeskTab = ServerProgram | 'local';
 
@@ -55,4 +56,5 @@ export function deskOf(serverId: string): Desk {
 export function closeDesk(serverId: string): void {
   desks.get(serverId)?.dispose();
   desks.delete(serverId);
+  forgetEntrance(serverId);
 }
