@@ -145,6 +145,7 @@ function Content({ place, desk, server }: { place: Place; desk: Desk; server: Se
           serverName={name}
           online={online}
           shell={facts?.shell ?? null}
+          elevated={server.elevated}
           tellsFolder={tellsFolder}
           onTerminal={(folder) => desk.openTerminalAt(folder)}
           onSuggest={(command) => desk.suggest(command)}

@@ -98,6 +98,14 @@ export class ServerManager {
     return this.find(id).files;
   }
 
+  raise(id: string, password: string | null): Promise<'on' | 'needs-password' | 'wrong-password'> {
+    return this.find(id).raise(password);
+  }
+
+  lower(id: string): void {
+    this.find(id).lower();
+  }
+
   disk(id: string): DiskScanner {
     return this.find(id).disk;
   }

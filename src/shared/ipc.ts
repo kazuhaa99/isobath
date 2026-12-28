@@ -37,6 +37,8 @@ export const Channel = {
   filesOpen: 'files:open',
   filesMore: 'files:more',
   filesOwner: 'files:owner',
+  filesRaise: 'files:raise',
+  filesLower: 'files:lower',
 
   diskInfo: 'disk:info',
   diskStart: 'disk:start',
@@ -111,6 +113,9 @@ export interface OpenedShell {
   windowsBuild?: number;
 }
 
+/** Пустит ли sudo. needs-password – без пароля не пустил. */
+export type Raised = 'on' | 'needs-password' | 'wrong-password';
+
 export type ServerProgram = 'shell' | 'pwsh';
 
 export interface TerminalExit {
@@ -167,6 +172,9 @@ export interface IsobathApi {
     open(serverId: string, path: string, whole: boolean): Promise<Result<OpenedFile>>;
     more(serverId: string, path: string, from: number, encoding: TextEncoding): Promise<Result<TextPart>>;
     owner(serverId: string, path: string): Promise<Result<string | null>>;
+    /** Читать файлы через sudo. Пароль остаётся в памяти приложения и на диск не попадает. */
+    raise(serverId: string, password: string | null): Promise<Result<Raised>>;
+    lower(serverId: string): Promise<Result<void>>;
   };
   disk: {
     info(serverId: string): Promise<Result<DiskStart>>;

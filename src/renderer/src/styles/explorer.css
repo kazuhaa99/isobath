@@ -141,3 +141,7 @@
 .plan code { font: 400 12px/20px var(--mono); white-space: pre; }
 .plan small { grid-column: 1 / -1; font-size: 12px; line-height: 16px; }
 .dialog .acts { flex-wrap: wrap; }
+
+/* Права администратора видны всё время, пока включены. */
+.note.admin { flex: none; display: flex; align-items: center; gap: 8px; background: var(--action-soft); color: var(--action-ink); }
+.sudo { display: grid; gap: 16px; }

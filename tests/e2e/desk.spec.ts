@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, Running, test, type TestServer } from './app';
+import { expect, Running, TERMINAL, test, type TestServer } from './app';
 
 const win = (page: Page, name: string): Locator => page.getByRole('region', { name, exact: true });
 const dock = (page: Page, name: string): Locator => page.getByRole('group', { name: 'Окна' }).getByRole('button', { name });
@@ -95,20 +95,20 @@ test('окно сворачивается в свою кнопку и не за�
   await running.addByKey(server, keyPath);
   await running.shell.run('echo "сейчас $((40 + 2))"');
   await running.shell.waitFor('сейчас 42');
-  await page.getByRole('button', { name: 'Свернуть: PowerShell' }).click();
-  await expect(win(page, 'PowerShell')).toBeHidden();
-  await dock(page, 'PowerShell').click();
-  await expect(win(page, 'PowerShell')).toBeVisible();
+  await page.getByRole('button', { name: `Свернуть: ${TERMINAL}` }).click();
+  await expect(win(page, TERMINAL)).toBeHidden();
+  await dock(page, TERMINAL).click();
+  await expect(win(page, TERMINAL)).toBeVisible();
   await running.shell.run('echo "размер $(stty size)"');
   await running.shell.waitFor(/размер \d{2} \d{2,3}/);
   await page.getByRole('button', { name: 'Во весь стол: Карта диска' }).click();
-  await dock(page, 'PowerShell').click();
+  await dock(page, TERMINAL).click();
   await page.locator('.xterm-screen').click({ trial: true });
 
   /* Уйти к списку серверов и вернуться: всё на своих местах. */
   await page.getByRole('tab', { name: 'Серверы' }).click();
   await page.getByRole('tab', { name: 'web-01' }).click();
-  for (const name of ['Проводник', 'PowerShell', 'Нагрузка', 'Карта диска']) await expect(win(page, name)).toBeVisible();
+  for (const name of ['Проводник', TERMINAL, 'Нагрузка', 'Карта диска']) await expect(win(page, name)).toBeVisible();
 });
 
 test('нагрузка: настоящие числа, занятая программа названа', async ({ running, page, server, keyPath }) => {

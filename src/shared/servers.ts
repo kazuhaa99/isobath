@@ -76,6 +76,8 @@ export interface ServerView extends ServerDraft {
   parts: DiskParts | null;
   /** Видеокарты NVIDIA и AMD. Пусто, если их нет или ответа ещё не было. */
   gpus: Gpu[];
+  /** Файлы сейчас читаются с правами администратора. */
+  elevated: boolean;
 }
 
 export interface ImportCandidate {

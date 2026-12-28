@@ -14,6 +14,7 @@ import { openClient } from './connect';
 import { DiskScanner } from './disk';
 import { watchProcesses } from './processes';
 import { ConnectError, type Problem } from './problem';
+import { elevate } from './sudo';
 import { watchGpus } from './gpu';
 import { measureDisk, readFacts, watchStats } from './remote';
 import { openShell } from './shell';
@@ -70,7 +71,23 @@ export class ServerConnection {
   view(): ServerView {
     const { id, draft } = this.server;
     const key = this.deps.knownHosts.get(draft.host, draft.port);
-    return { id, ...draft, fingerprint: key && fingerprintOf(key), state: this.state, facts: this.facts, stats: this.stats, parts: this.parts, gpus: this.gpus };
+    return { id, ...draft, fingerprint: key && fingerprintOf(key), state: this.state, facts: this.facts, stats: this.stats, parts: this.parts, gpus: this.gpus, elevated: this.link.elevated };
+  }
+
+  /** Просмотр файлов с правами администратора. Включает и выключает его только человек. */
+  async raise(password: string | null): Promise<'on' | 'needs-password' | 'wrong-password'> {
+    const client = this.link.connection;
+    const result = await elevate(client, password);
+    if (typeof result === 'string') return result;
+    if (this.client !== client) throw new UserError({ code: 'offline', message: 'Нет связи с сервером. Повторите, когда она появится.' });
+    this.link.elevate(result);
+    this.deps.onChange();
+    return 'on';
+  }
+
+  lower(): void {
+    this.link.elevate(null);
+    this.deps.onChange();
   }
 
   /** Подключиться сейчас: по просьбе человека или при запуске. */
@@ -82,6 +99,7 @@ export class ServerConnection {
   }
 
   disconnect(): void {
+    this.link.elevate(null);
     this.stop();
     this.dropped = false;
     this.setState({ kind: 'idle' });

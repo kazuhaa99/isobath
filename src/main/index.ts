@@ -223,6 +223,9 @@ function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: Tr
 
   router.handle(Channel.filesOwner, (_sender, serverId, path) => servers.files(serverId).owner(path));
 
+  router.handle(Channel.filesRaise, (_sender, serverId, password) => servers.raise(serverId, password));
+  router.handle(Channel.filesLower, (_sender, serverId) => servers.lower(serverId));
+
   router.handle(Channel.diskInfo, (_sender, serverId) => servers.disk(serverId).info());
   router.handle(Channel.diskStart, (_sender, serverId, mount) => servers.disk(serverId).start(mount));
   router.on(Channel.diskStop, (_sender, serverId) => servers.disk(serverId).stop());

@@ -1,5 +1,6 @@
 import type { Client, SFTPWrapper, Stats } from 'ssh2';
 import { UserError } from '../ipc/router';
+import { type Elevation, sudoSftp } from '../ssh/sudo';
 
 /** Ответ сервера с кодом из протокола SFTP. Всё остальное – обрыв канала или связи. */
 export const Status = { eof: 1, noFile: 2, noAccess: 3, failure: 4, unsupported: 8 } as const;
@@ -107,7 +108,8 @@ export class Sftp {
   }
 }
 
-type Lane = 'browse' | 'transfer';
+/** root-… – те же каналы с правами администратора. Они умеют только читать. */
+type Lane = 'browse' | 'transfer' | 'root-browse' | 'root-transfer';
 
 /**
  * SFTP одного сервера. Два канала: большая передача не должна задерживать открытие папок.
@@ -116,6 +118,8 @@ type Lane = 'browse' | 'transfer';
 export class SftpLink {
   private client: Client | null = null;
   private lanes = new Map<Lane, Promise<Sftp>>();
+  /** Пароль sudo живёт только здесь, в памяти, пока человек не выключит права или не отключится. */
+  private elevation: Elevation | null = null;
 
   attach(client: Client): void {
     this.client = client;
@@ -125,6 +129,23 @@ export class SftpLink {
   detach(): void {
     this.client = null;
     this.lanes.clear();
+  }
+
+  get elevated(): boolean {
+    return this.elevation !== null;
+  }
+
+  elevate(elevation: Elevation | null): void {
+    this.elevation = elevation;
+    for (const name of ['root-browse', 'root-transfer'] as const) {
+      void this.lanes.get(name)?.then((sftp) => sftp.end(), () => undefined);
+      this.lanes.delete(name);
+    }
+  }
+
+  /** Канал для чтения. Запись всегда идёт через lane, от имени самого пользователя. */
+  reader(name: 'browse' | 'transfer'): Promise<Sftp> {
+    return this.lane(this.elevation ? `root-${name}` : name);
   }
 
   get online(): boolean {
@@ -141,14 +162,21 @@ export class SftpLink {
     const ready = this.lanes.get(name);
     if (ready) return ready;
     const { connection } = this;
-    const opening = new Promise<Sftp>((resolve, reject) => {
-      connection.sftp((error, raw) => {
-        if (error) return reject(this.client === connection ? new UserError({ code: 'unknown', message: 'Сервер не дал доступ к файлам. Возможно, на нём выключен SFTP.' }) : offline());
-        raw.once('close', () => { if (this.lanes.get(name) === opening) this.lanes.delete(name); });
-        raw.on('error', () => undefined);
-        resolve(new Sftp(raw));
-      });
-    });
+    const elevation = name.startsWith('root-') ? this.elevation : null;
+    const raw = elevation
+      ? sudoSftp(connection, elevation)
+      : new Promise<SFTPWrapper>((resolve, reject) => { connection.sftp((error, sftp) => (error ? reject(error) : resolve(sftp))); });
+    const opening = raw.then(
+      (sftp) => {
+        sftp.once('close', () => { if (this.lanes.get(name) === opening) this.lanes.delete(name); });
+        sftp.on('error', () => undefined);
+        return new Sftp(sftp);
+      },
+      () => {
+        if (this.client !== connection) throw offline();
+        throw new UserError({ code: 'unknown', message: elevation ? 'sudo больше не пускает. Выключите права администратора и включите снова.' : 'Сервер не дал доступ к файлам. Возможно, на нём выключен SFTP.' });
+      },
+    );
     this.lanes.set(name, opening);
     opening.catch(() => { if (this.lanes.get(name) === opening) this.lanes.delete(name); });
     return opening;

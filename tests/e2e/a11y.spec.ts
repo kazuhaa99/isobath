@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { AxeResults } from 'axe-core';
-import { expect, test, USER } from './app';
+import { expect, TERMINAL, test, USER } from './app';
 
 const axe = readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -109,11 +109,11 @@ test('масштаб 200 %: ничего не уходит за край и не
   await running.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(2));
   await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThan(800);
   const overflow = (): Promise<string[]> => page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.servers, .add, .dock, .desk, .exp-tools, .disk-line')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1).map(({ className }) => className));
-  expect(await overflow()).toEqual([]);
-  for (const name of ['Проводник', 'PowerShell', 'Нагрузка', 'Карта диска']) await expect(page.getByRole('group', { name: 'Окна' }).getByRole('button', { name })).toBeInViewport();
+    [...document.querySelectorAll<HTMLElement>('.top, .servers, .add, .dock, .desk, .exp-tools, .disk-line')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1).map(({ className }) => className));
+  await expect.poll(overflow).toEqual([]);
+  for (const name of ['Проводник', TERMINAL, 'Нагрузка', 'Карта диска']) await expect(page.getByRole('group', { name: 'Окна' }).getByRole('button', { name })).toBeInViewport();
   await page.getByRole('tab', { name: 'Серверы' }).click();
-  expect(await overflow()).toEqual([]);
+  await expect.poll(overflow).toEqual([]);
   await page.getByRole('button', { name: 'Добавить сервер' }).click();
-  expect(await overflow()).toEqual([]);
+  await expect.poll(overflow).toEqual([]);
 });

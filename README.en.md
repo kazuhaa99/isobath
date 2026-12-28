@@ -39,11 +39,11 @@ npm run dev
 
 ## What it does on your servers
 
-On launch Isobath connects to every server in the list. On each one it reads the load every three seconds (`/proc/stat`, `/proc/meminfo`, `df`) and, on connecting but at most once every six hours, measures folder sizes with `du` at the lowest priority. If the server has GPUs, they are read every five seconds: NVIDIA with `nvidia-smi`, AMD from `/sys/class/drm`. These commands are read-only, and the app never runs `sudo`.
+On launch Isobath connects to every server in the list. On each one it reads the load every three seconds (`/proc/stat`, `/proc/meminfo`, `df`) and, on connecting but at most once every six hours, measures folder sizes with `du` at the lowest priority. If the server has GPUs, they are read every five seconds: NVIDIA with `nvidia-smi`, AMD from `/sys/class/drm`. These commands are read-only and run without `sudo`.
 
 While the load window is open it also reads the process list from `/proc`. The disk map runs `du -x` at the lowest priority: on its own only the first time, then on request. Stopping it also stops `du` on the server. Clean-up commands are only typed into the terminal, you run them.
 
-Files are read over SFTP, one folder at a time and only when you open it. Uploading is the only action that changes the server, and the app first lists what will be added and what will be replaced. A file is uploaded under a temporary name and moved into place once complete. Whole folders cannot be transferred yet.
+Files are read over SFTP, one folder at a time and only when you open it. A closed folder such as `/var/lib/docker` can be opened with an explicit “open as administrator” button. Only then does the app run `sudo sftp-server -R`, where `-R` means read-only, so it cannot change anything as root. The sudo password stays in memory until you turn this off, disconnect or quit. Uploading is the only action that changes the server, and the app first lists what will be added and what will be replaced. A file is uploaded under a temporary name and moved into place once complete. Whole folders cannot be transferred yet.
 
 ## Security
 

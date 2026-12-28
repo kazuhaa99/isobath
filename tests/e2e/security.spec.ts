@@ -8,10 +8,12 @@ test('у окна нет доступа к системе, только к пе�
   expect(seen.node).toEqual([]);
   expect(seen.api).toEqual({
     app: ['info'],
+      appearance: ['get', 'set'],
+      update: ['apply', 'onChanged', 'state'],
     clipboard: ['readText', 'writeText'],
     servers: ['connect', 'disconnect', 'importCandidates', 'list', 'onChanged', 'pickKey', 'remove', 'secret', 'trustKey'],
     check: ['cancel', 'onChanged', 'save', 'secret', 'start', 'trust'],
-    files: ['list', 'more', 'onProgress', 'open', 'owner', 'start', 'stop'],
+    files: ['list', 'lower', 'more', 'onProgress', 'open', 'owner', 'raise', 'start', 'stop'],
     disk: ['info', 'onStep', 'start', 'stop'],
     load: ['onProcesses', 'watch'],
     upload: ['dropped', 'forget', 'pick', 'start'],

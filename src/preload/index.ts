@@ -55,6 +55,8 @@ const api: IsobathApi = {
     open: (serverId, path, whole) => ipcRenderer.invoke(Channel.filesOpen, serverId, path, whole),
     more: (serverId, path, from, encoding) => ipcRenderer.invoke(Channel.filesMore, serverId, path, from, encoding),
     owner: (serverId, path) => ipcRenderer.invoke(Channel.filesOwner, serverId, path),
+    raise: (serverId, password) => ipcRenderer.invoke(Channel.filesRaise, serverId, password),
+    lower: (serverId) => ipcRenderer.invoke(Channel.filesLower, serverId),
   },
   disk: {
     info: (serverId) => ipcRenderer.invoke(Channel.diskInfo, serverId),

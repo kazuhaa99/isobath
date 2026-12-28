@@ -61,6 +61,9 @@ export const invokeSchemas = {
   [Channel.filesMore]: z.tuple([id, remotePath, z.int().min(1), z.enum(['utf-8', 'utf-16le', 'windows-1251'])]),
 
   [Channel.filesOwner]: z.tuple([id, remotePath]),
+  /* Перевод строки закончил бы пароль раньше времени, и остаток ушёл бы в SFTP. */
+  [Channel.filesRaise]: z.tuple([id, z.string().min(1).max(1024).regex(/^[^\p{Cc}]*$/u).nullable()]),
+  [Channel.filesLower]: z.tuple([id]),
 
   [Channel.diskInfo]: z.tuple([id]),
   [Channel.diskStart]: z.tuple([id, remotePath]),

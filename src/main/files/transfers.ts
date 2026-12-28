@@ -212,7 +212,7 @@ export class TransferManager {
     let link = null as SftpLink | null;
     try {
       ({ link } = this.deps.server(job.view.serverId));
-      const sftp = await link.lane('transfer');
+      const sftp = await (job.view.direction === 'download' ? link.reader('transfer') : link.lane('transfer'));
       if (job.view.direction === 'download') await this.receive(job, sftp, run.signal);
       else await this.send(job, sftp, run.signal);
       job.run = null;
