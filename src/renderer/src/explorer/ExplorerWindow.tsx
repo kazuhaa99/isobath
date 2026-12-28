@@ -106,7 +106,14 @@ function Crumbs({ explorer, path, isFile }: { explorer: Explorer; path: string; 
   const names = parts(path);
   const line = useRef<HTMLElement>(null);
   /* В длинном пути важнее конец. */
-  useEffect(() => { if (line.current) line.current.scrollLeft = line.current.scrollWidth; }, [path]);
+  useEffect(() => {
+    const element = line.current;
+    if (!element) return undefined;
+    const observer = new ResizeObserver(() => { element.scrollLeft = element.scrollWidth; });
+    element.scrollLeft = element.scrollWidth;
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [path]);
   return (
     <nav className="crumbs" aria-label="Путь" ref={line}>
       <button type="button" aria-label="Корень диска" onClick={() => explorer.go('/')}>/</button>

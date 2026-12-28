@@ -1,0 +1,53 @@
+appId: io.github.kazuhaa99.isobath
+productName: Isobath
+copyright: © kazuhaa99, лицензия MIT
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**
+  - package.json
+  - LICENSE
+  # Из зависимостей берём только то, что нужно для работы.
+  - '!**/*.{map,pdb,md,ts,cc,gyp}'
+  - '!node_modules/node-pty/{deps,src,third_party,scripts,typings,build}/**'
+  - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**'
+  - '!node_modules/node-pty/prebuilds/*/winpty*'
+  - '!node_modules/{cpu-features,nan,buildcheck,node-addon-api}/**'
+  - '!node_modules/**/*.test.js'
+  - '!node_modules/ssh2/{test,examples,util}/**'
+
+# conpty.dll и OpenConsole.exe запускает сама Windows, из архива она их не прочитает.
+asarUnpack:
+  - node_modules/node-pty/prebuilds/**
+# Готовые сборки node-pty подходят как есть, компилятор не нужен.
+npmRebuild: false
+electronLanguages: [ru, en-US]
+
+# Запрещаем использовать приложение как обычный Node.js и подменять его код.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+nsis:
+  # Ставится одним щелчком и только для текущего пользователя, права администратора не нужны.
+  oneClick: true
+  perMachine: false
+  artifactName: Isobath-Setup-${version}.${ext}
+  installerLanguages: [ru_RU, en_US]
+  uninstallDisplayName: Isobath
+  # Список серверов и пароли при обновлении и удалении остаются.
+  deleteAppDataOnUninstall: false
+
+publish: null

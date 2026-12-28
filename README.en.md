@@ -12,14 +12,14 @@ An isobath is a line of equal depth on a nautical chart. Isobath draws such a ch
 
 ## Status
 
-Work in progress: four stages out of five are done.
+Work in progress: all five planned stages are done, first release is being prepared.
 
 - [x] Local PowerShell inside the app
 - [x] SSH with a key, an SSH agent or a password, import from `~/.ssh/config`
 - [x] Server list with groups, search and load, server terminal, reconnection
 - [x] SFTP file explorer: tree, text and image preview, downloads and uploads that resume after a dropped connection
 - [x] Desktop: movable windows remembered per server, load charts, a disk map that explains what is safe to clean
-- [ ] Windows installer
+- [x] Windows installer, no admin rights needed
 
 Jump hosts (`ProxyJump`) and one-time codes are not supported yet.
 
@@ -53,7 +53,7 @@ Files are read over SFTP, one folder at a time and only when you open it. Upload
 
 ## Development
 
-`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`. The last one needs Windows and Docker: test SSH servers run in containers that listen on 127.0.0.1 only.
+`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dist` (Windows installer). The last one needs Windows and Docker: test SSH servers run in containers that listen on 127.0.0.1 only.
 
 ## License
 

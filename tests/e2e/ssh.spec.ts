@@ -118,11 +118,12 @@ test('смена ключа сервера останавливает подкл
   expect(log).toContain('[preauth]');
   expect(log).not.toMatch(/Accepted|Failed|Invalid user/);
 
-  /* Предупреждение можно отложить: история терминала видна, но связи по-прежнему нет. */
+  /* «Закрыть» возвращает к списку, но не снимает остановку: при открытии сервера предупреждение на месте. */
   await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /другой ключ/ })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Серверы', exact: true })).toBeVisible();
   await expect(page.getByText('Ключ сервера изменился')).toBeVisible();
-  await page.getByRole('button', { name: 'Сравнить ключи' }).click();
+  await page.getByRole('tab', { name: 'web-01' }).click();
+  await expect(page.getByRole('heading', { name: /другой ключ/ })).toBeVisible();
 
   /* Пока человек сверял отпечаток, ключ сменился ещё раз: старый ответ не принимается. */
   const trust = page.getByRole('button', { name: 'Доверять новому ключу' });

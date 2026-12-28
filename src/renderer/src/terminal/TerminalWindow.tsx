@@ -1,6 +1,7 @@
 import { Monitor, RotateCw, Search, Server, Terminal as TerminalIcon, TriangleAlert, Unplug, X } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Frame, type Place } from '../desk/Frame';
+import { onTabKeys } from '../lib/tabs';
 import { PasteDialog } from './PasteDialog';
 import { SearchBar } from './SearchBar';
 import type { TerminalSession } from './session';
@@ -37,17 +38,15 @@ export function TerminalWindow({ tabs, active, onSelect, serverName = '', offer,
       className="term"
       bar={
         <>
-          <div className="tts" role="tablist" aria-label="Терминалы">
+          <div className="tts" role="tablist" aria-label="Терминалы" onKeyDown={onTabKeys}>
             {tabs.map(({ key, label, session, title, onClose }) => (
-              <div key={key} role="presentation" className={`tt ${session.place.kind === 'local' ? 'loc' : 'srv'}`} aria-selected={key === tab.key}>
-                <button type="button" role="tab" aria-selected={key === tab.key} title={title} onClick={() => onSelect(key)}>
+              <div key={key} role="presentation" className={`tt ${session.place.kind === 'local' ? 'loc' : 'srv'}${key === tab.key ? ' on' : ''}`}>
+                <button type="button" role="tab" aria-selected={key === tab.key} title={title} aria-keyshortcuts={onClose && 'Delete'} onClick={() => onSelect(key)}>
                   {session.place.kind === 'local' ? <Monitor className="i" aria-hidden="true" /> : <Server className="i" aria-hidden="true" />}
                   <span className="ellipsis">{label}</span>
                 </button>
                 {onClose && (
-                  <button type="button" className="x" title="Закрыть терминал" aria-label={`Закрыть терминал ${label}`} onClick={onClose}>
-                    <X className="i" aria-hidden="true" />
-                  </button>
+                  <span className="x" aria-hidden="true" title={`Закрыть терминал ${label}`} onClick={onClose}><X className="i" /></span>
                 )}
               </div>
             ))}

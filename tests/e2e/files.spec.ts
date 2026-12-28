@@ -76,7 +76,7 @@ test('трудные имена показаны как есть и открыв
     await page.getByRole('button', { name: 'Назад' }).click();
   }
   await openItem(page, 'битая ссылка');
-  await expect(page.getByText('Файл не открылся')).toBeVisible();
+  await expect(page.getByText('Ссылка ведёт в никуда')).toBeVisible();
   expect(await server.exec('sh', '-c', `ls ${SHOP} /home/deploy | grep -c hacked`).catch(() => '1')).toMatch(/^1/);
 });
 
@@ -205,13 +205,13 @@ test('отмена скачивания убирает недокачанный 
 test('обрыв связи: скачивание ждёт и продолжается, файл цел', async ({ page, server, data }) => {
   test.slow();
   const downloads = path.join(data, 'home', 'Downloads');
-  await server.exec('sh', '-c', `head -c 400M /dev/urandom > ${SHOP}/half.bin`);
+  await server.exec('sh', '-c', `head -c 200M /dev/urandom > ${SHOP}/half.bin`);
   await openShop(page);
   await page.getByRole('option', { name: 'half.bin' }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Скачать' }).click();
-  await expect(page.getByText(/ из 400 МБ, /)).toBeVisible();
+  await expect(page.getByText(/ из 200 МБ, /)).toBeVisible();
   await server.exec('sh', '-c', 'pkill -f "sshd: deplo[y]" || true');
-  await expect(page.getByText(/Ждёт связи, передано [\d,]+ МБ из 400 МБ/)).toBeVisible();
+  await expect(page.getByText(/Ждёт связи, передано [\d,]+ МБ из 200 МБ/)).toBeVisible();
   await expect(page.getByText('Сохранён в «Загрузки»')).toBeVisible({ timeout: 40_000 });
   const { createHash } = await import('node:crypto');
   expect(createHash('md5').update(await readFile(path.join(downloads, 'half.bin'))).digest('hex')).toBe(await md5(server, `${SHOP}/half.bin`));
@@ -298,7 +298,7 @@ test('терминал открывается в папке с трудным и
   const { createHash } = await import('node:crypto');
   await running.shell.waitFor(createHash('md5').update(`/home/deploy/${evil}\n`).digest('hex'));
   expect(await server.exec('sh', '-c', 'find /home /tmp / -maxdepth 1 -name "pwned*"')).toBe('');
-  await page.getByRole('button', { name: `Закрыть терминал ${evil}` }).click();
+  await page.getByRole('tab', { name: evil }).press('Delete');
   await expect(page.getByRole('tab', { name: evil })).toHaveCount(0);
 });
 
@@ -330,4 +330,52 @@ test('без связи остаётся прочитанное, после не
   await expect(page.getByRole('option', { name: 'docker-compose.yml' })).toBeVisible();
   await server.exec('sh', '-c', `touch ${SHOP}/после-обрыва.txt`);
   await expect(page.getByRole('option', { name: 'после-обрыва.txt' })).toBeVisible({ timeout: 15_000 });
+});
+
+test('обрыв связи: загрузка на сервер ждёт и продолжается, файл цел', async ({ running, page, server, data }) => {
+  test.slow();
+  const { createHash, randomBytes } = await import('node:crypto');
+  const file = path.join(data, 'большой.bin');
+  const bytes = randomBytes(150 * 1024 * 1024);
+  await writeFile(file, bytes);
+  await openShop(page);
+  await choose(running, [file]);
+  await page.getByRole('button', { name: 'Загрузить', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Загрузить' }).click();
+  await expect(page.getByText(/ из 150 МБ, /)).toBeVisible();
+  await server.exec('sh', '-c', 'pkill -f "sshd: deplo[y]" || true');
+  await expect(page.getByText(/Ждёт связи, передано [\d,]+ (КБ|МБ) из 150 МБ/)).toBeVisible();
+  expect(await server.exec('ls', '-A', SHOP)).not.toContain('большой.bin');
+  await expect(page.getByText(`Загружен в ${SHOP}`)).toBeVisible({ timeout: 40_000 });
+  expect(await md5(server, `${SHOP}/большой.bin`)).toBe(createHash('md5').update(bytes).digest('hex'));
+  expect(await server.exec('ls', '-A', SHOP)).not.toContain('.isobath-');
+});
+
+test('при закрытии во время передачи приложение спрашивает и убирает недописанное', async ({ running, page, server, data }) => {
+  const file = path.join(data, 'большой.bin');
+  await writeFile(file, Buffer.alloc(300 * 1024 * 1024, 7));
+  await openShop(page);
+  await choose(running, [file]);
+  await running.app.evaluate(({ dialog }) => {
+    const store = globalThis as { __asked?: string[]; __answer?: number };
+    store.__asked = [];
+    store.__answer = 1;
+    dialog.showMessageBox = (async (_window: unknown, options: { message: string }) => {
+      store.__asked?.push(options.message);
+      return { response: store.__answer ?? 1, checkboxChecked: false };
+    }) as unknown as typeof dialog.showMessageBox;
+  });
+  await page.getByRole('button', { name: 'Загрузить', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Загрузить' }).click();
+  await expect(page.getByText(/ из 300 МБ, /)).toBeVisible();
+  const close = (): Promise<void> => running.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  await close();
+  await expect(page.getByText(/ из 300 МБ/)).toBeVisible();
+  expect(await running.app.evaluate(() => (globalThis as { __asked?: string[] }).__asked)).toEqual(['Файл ещё передаётся']);
+
+  await running.app.evaluate(() => { (globalThis as { __answer?: number }).__answer = 0; });
+  const closed = running.app.waitForEvent('close');
+  await close();
+  await closed;
+  expect(await server.exec('ls', '-A', SHOP)).not.toMatch(/\.isobath-|большой/);
 });

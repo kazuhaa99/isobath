@@ -15,12 +15,12 @@
   border-radius: 8px 8px 0 0; color: var(--ink-2); font-weight: 500;
 }
 .tab:hover { background: var(--hover); color: var(--ink); }
-.tab[aria-selected="true"] { background: var(--desk); color: var(--ink); }
+.tab.on, .tab[aria-selected="true"] { background: var(--desk); color: var(--ink); }
 
 .tab > [role="tab"] { height: 100%; display: flex; align-items: center; gap: 8px; }
 .tab:focus-visible, .tab:has(> [role="tab"]:focus-visible) { outline: 2px solid var(--action); outline-offset: -2px; }
 .tab > [role="tab"]:focus-visible { outline: none; }
-.tab .x { width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; color: var(--ink-3); }
+.tab .x { cursor: pointer; width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; color: var(--ink-3); }
 .tab .x:hover { background: var(--pressed); color: var(--ink); }
 .tab .x .i { width: 14px; height: 14px; }
 .tab.plain[aria-selected="true"] { background: var(--surface); }

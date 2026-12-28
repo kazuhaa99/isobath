@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { release, userInfo } from 'node:os';
 import { join } from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, protocol, safeStorage, session, shell, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell, type WebContents } from 'electron';
 import { Channel, type AppInfo } from '../shared/ipc';
 import { TransferManager } from './files/transfers';
 import { createRouter, UserError } from './ipc/router';
@@ -25,6 +25,7 @@ const testing = !app.isPackaged && process.env['ISOBATH_TEST'] === '1';
 const allowedOrigin = devUrl ? originOf(devUrl) : APP_ORIGIN;
 const terminals = new TerminalManager();
 let mainWindow: BrowserWindow | null = null;
+let transfers: TransferManager | null = null;
 
 /* Тесты не видят настоящий ~/.ssh и не могут подключиться дальше этого компьютера. */
 const sshHome = testing ? join(app.getPath('userData'), 'home') : app.getPath('home');
@@ -61,6 +62,12 @@ function createWindow(): void {
   window.setMenuBarVisibility(false);
   window.once('ready-to-show', () => (testing ? window.showInactive() : window.show()));
 
+  window.on('close', (event) => {
+    if (!transfers?.unfinished) return;
+    event.preventDefault();
+    void askToClose(window, transfers);
+  });
+
   const contentsId = window.webContents.id;
   const closeShells = (): void => terminals.closeAll(contentsId);
   window.webContents.on('did-start-navigation', (details) => {
@@ -73,6 +80,38 @@ function createWindow(): void {
   });
 
   void window.loadURL(devUrl ?? `${APP_ORIGIN}/`);
+}
+
+/** Передача оборвалась бы молча, поэтому спрашиваем. */
+async function askToClose(window: BrowserWindow, moves: TransferManager): Promise<void> {
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'question',
+    title: 'Isobath',
+    message: moves.unfinished === 1 ? 'Файл ещё передаётся' : `Файлы ещё передаются: ${moves.unfinished}`,
+    detail: 'Если закрыть приложение, передача прервётся, а недописанные файлы удалятся.',
+    buttons: ['Закрыть приложение', 'Продолжить передачу'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response !== 0) return;
+  /* Сервер может не ответить, а закрыться надо в любом случае. */
+  await Promise.race([moves.abandon(), new Promise((resolve) => setTimeout(resolve, 3000))]);
+  if (!window.isDestroyed()) window.close();
+}
+
+/**
+ * В обычном меню Electron есть Ctrl+R и Ctrl+W: первое стёрло бы открытые терминалы, второе закрыло бы окно.
+ * Оставляем только масштаб.
+ */
+function setMenu(): void {
+  const zoom: Electron.MenuItemConstructorOptions = {
+    label: 'Вид',
+    submenu: [{ role: 'zoomIn', accelerator: 'CommandOrControl+=' }, { role: 'zoomIn', accelerator: 'CommandOrControl+Plus', visible: false }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }],
+  };
+  const developer: Electron.MenuItemConstructorOptions[] = app.isPackaged ? [] : [{ label: 'Разработка', submenu: [{ role: 'toggleDevTools' }] }];
+  const mac: Electron.MenuItemConstructorOptions[] = process.platform === 'darwin' ? [{ role: 'appMenu' }, { role: 'editMenu' }] : [];
+  Menu.setApplicationMenu(Menu.buildFromTemplate([...mac, zoom, ...developer]));
 }
 
 function ownerOf(contents: WebContents): TerminalOwner {
@@ -210,22 +249,24 @@ if (!app.requestSingleInstanceLock()) {
     const servers = new ServerManager(store, knownHosts, secrets, {
       servers: (list) => toWindow(Channel.serversChanged, list),
       check: (checkId, state) => toWindow(Channel.checkChanged, checkId, state),
-      online: (id) => transfers.online(id),
+      online: (id) => transfers?.online(id),
       scan: (id, step) => toWindow(Channel.diskStep, id, step),
       processes: (id, list) => toWindow(Channel.loadProcesses, id, list),
     });
-    const transfers: TransferManager = new TransferManager({
+    const moves = new TransferManager({
       server: (id) => servers.transferServer(id),
       downloads: () => (testing ? join(sshHome, 'Downloads') : app.getPath('downloads')),
       changed: (list) => toWindow(Channel.transfersChanged, list),
     });
+    transfers = moves;
     app.on('before-quit', () => {
-      transfers.dispose();
+      moves.dispose();
       servers.dispose();
     });
     powerMonitor.on('resume', () => servers.resume());
 
-    registerIpc(servers, secrets, transfers);
+    registerIpc(servers, secrets, moves);
+    setMenu();
     servers.connectAll();
     createWindow();
   });

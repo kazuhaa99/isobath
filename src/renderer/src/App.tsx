@@ -8,6 +8,7 @@ import { ServerDesk } from './desk/ServerDesk';
 import { AddServer } from './servers/AddServer';
 import { ServersView } from './servers/ServersView';
 import { useServers } from './servers/store';
+import { onTabKeys } from './lib/tabs';
 import { TerminalSession } from './terminal/session';
 import { TerminalWindow } from './terminal/TerminalWindow';
 
@@ -37,7 +38,7 @@ export function App() {
     <div className="app">
       <header className="top">
         <Brand />
-        <div className="tabs" role="tablist" aria-label="Открытые места">
+        <div className="tabs" role="tablist" aria-label="Открытые места" onKeyDown={onTabKeys}>
           <button type="button" role="tab" className="tab plain" aria-selected={place.kind === 'servers' || place.kind === 'edit'} onClick={() => setPlace({ kind: 'servers' })}>
             Серверы
           </button>
@@ -46,14 +47,14 @@ export function App() {
             Этот компьютер
           </button>
           {tabs.map(({ id, name, state }) => (
-            <div key={id} role="presentation" className="tab" aria-selected={place.kind === 'server' && place.id === id}>
-              <button type="button" role="tab" aria-selected={place.kind === 'server' && place.id === id} onClick={() => setPlace({ kind: 'server', id })}>
+            <div key={id} role="presentation" className={`tab${place.kind === 'server' && place.id === id ? ' on' : ''}`}>
+              <button type="button" role="tab" aria-selected={place.kind === 'server' && place.id === id} aria-keyshortcuts="Delete" onClick={() => setPlace({ kind: 'server', id })}>
                 <i className={`st${state.kind === 'online' ? '' : (state.kind === 'offline' && state.dropped) || state.kind === 'key-changed' ? ' lost' : ' off'}`} />
                 {name}
               </button>
-              <button type="button" className="x" aria-label={`Закрыть ${name}`} title="Закрыть вкладку" onClick={() => closeServer(id)}>
-                <X className="i" aria-hidden="true" />
-              </button>
+              <span className="x" aria-hidden="true" title={`Закрыть ${name}`} onClick={() => closeServer(id)}>
+                <X className="i" />
+              </span>
             </div>
           ))}
         </div>
@@ -74,7 +75,7 @@ export function App() {
         />
       )}
       {place.kind === 'edit' && <AddServer key={place.id} editing={find(place.id)} onDone={openServer} onCancel={() => setPlace({ kind: 'servers' })} />}
-      {current && <ServerDesk key={current.id} server={current} onEdit={() => setPlace({ kind: 'edit', id: current.id })} />}
+      {current && <ServerDesk key={current.id} server={current} onEdit={() => setPlace({ kind: 'edit', id: current.id })} onLeave={() => setPlace({ kind: 'servers' })} />}
       {place.kind === 'local' && <LocalDesk session={local} />}
     </div>
   );

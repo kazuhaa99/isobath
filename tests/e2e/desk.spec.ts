@@ -136,8 +136,8 @@ test('карта диска: площадь по размеру, закрыты�
   await expect(disk.getByText('/srv/closed', { exact: true })).toBeVisible();
   await expect(disk.getByText('/root', { exact: true })).toBeVisible();
 
-  const base = disk.getByRole('button', { name: /^База PostgreSQL, 200 МБ, Данные/ });
-  const logs = disk.getByRole('button', { name: /^Журналы сайта, 100 МБ, Журналы/ });
+  const base = disk.getByRole('button', { name: /^База PostgreSQL 200 МБ, Данные/ });
+  const logs = disk.getByRole('button', { name: /^Журналы сайта 100 МБ, Журналы/ });
   const area = async (tile: Locator): Promise<number> => { const { width, height } = await box(tile); return width * height; };
   expect((await area(base)) / (await area(logs))).toBeGreaterThan(1.85);
   expect((await area(base)) / (await area(logs))).toBeLessThan(2.15);
@@ -149,7 +149,7 @@ test('карта диска: площадь по размеру, закрыты�
   await base.click();
   await expect(side).toContainText('Можно ли чистить? Нет');
   await side.getByRole('button', { name: 'Показать, что внутри' }).click();
-  await expect(disk.getByRole('button', { name: /^base, 200 МБ/ })).toBeVisible();
+  await expect(disk.getByRole('button', { name: /^base 200 МБ/ })).toBeVisible();
   await disk.getByRole('button', { name: 'Весь диск' }).click();
   await logs.click();
   await side.getByRole('button', { name: 'Открыть папку' }).click();
@@ -161,7 +161,7 @@ test('подсчёт приходит постепенно и останавли
   await slowDu(server);
   await running.addByKey(server, keyPath);
   const disk = win(page, 'Карта диска');
-  await expect(disk.getByRole('button', { name: /^Программы, 200 МБ/ })).toBeVisible();
+  await expect(disk.getByRole('button', { name: /^Программы 200 МБ/ })).toBeVisible();
   await expect(disk.getByText('Подсчитано 300 МБ')).toBeVisible();
   const counting = (): Promise<string> => server.exec('sh', '-c', 'pgrep -fc "^sleep 97" || true');
   expect(await counting()).toBe('1');
@@ -169,7 +169,7 @@ test('подсчёт приходит постепенно и останавли
   await disk.getByRole('button', { name: 'Остановить' }).click();
   await expect(disk.getByText('Подсчёт остановлен, карта неполная')).toBeVisible();
   await expect.poll(counting).toBe('0');
-  await expect(disk.getByRole('button', { name: /^Программы, 200 МБ/ })).toBeVisible();
+  await expect(disk.getByRole('button', { name: /^Программы 200 МБ/ })).toBeVisible();
 });
 
 test('обрыв во время подсчёта: карта говорит об этом и не считается готовой', async ({ running, page, server, keyPath }) => {

@@ -99,3 +99,11 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation-duration: 0s !important; transition-duration: 0s !important; }
 }
+
+/* Высокая контрастность Windows заменяет заливки. Там, где цвет – это данные или состояние, оставляем свой. */
+@media (forced-colors: active) {
+  .st, .seg i, .legend i, .tile .fill, .kin i, .track i, .berth::after, .where, .thumb { forced-color-adjust: none; }
+  .tile, .term { forced-color-adjust: none; }
+  .win, .panel, .menu, .dialog { border: 1px solid CanvasText; }
+  .item[aria-selected="true"], .node[aria-selected="true"] > .row, .row[aria-current="true"], .tab.on, .tab[aria-selected="true"], .tt.on, .berth.front { outline: 2px solid Highlight; outline-offset: -2px; }
+}

@@ -129,7 +129,7 @@ function TileView({ tile, box, pending, pressed, onSelect, onEnter }: { tile: Ti
     <>
       <span className="fill" />
       <span className="lb">
-        {named && <span className={two ? 'two' : ''}>{name}</span>}
+        {named && <span className={two ? 'two' : ''}>{`${name} `}</span>}
         {sized && <small className="num">{size}</small>}
         {!waiting && !two && <Inside tile={tile} width={width} height={height} />}
       </span>
@@ -144,7 +144,7 @@ function TileView({ tile, box, pending, pressed, onSelect, onEnter }: { tile: Ti
       type="button"
       className={`tile c-${tile.category}`}
       aria-pressed={pressed}
-      aria-label={`${name}, ${size}, ${categoryName(tile.category)}`}
+      aria-label={`${name} ${size}, ${categoryName(tile.category)}`}
       onClick={() => onSelect(path)}
       onDoubleClick={() => onEnter(path)}
     >
@@ -164,9 +164,8 @@ function Inside({ tile: { inside }, width, height }: { tile: Tile; width: number
         const name = visible(data.name ?? '');
         if (x1 - x0 < 3 || y1 - y0 < 3) return null;
         return (
-          <i key={index} style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }}>
-            {y1 - y0 > 24 && widthOf(name, NARROW) < x1 - x0 - 14 ? name : ''}
-          </i>
+          /* Подпись рисует CSS: для чтения с экрана имя папки уже есть у самой кнопки. */
+          <i key={index} data-name={y1 - y0 > 24 && widthOf(name, NARROW) < x1 - x0 - 14 ? name : ''} style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }} />
         );
       })}
     </span>

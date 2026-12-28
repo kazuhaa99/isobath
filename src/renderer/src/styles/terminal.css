@@ -10,11 +10,11 @@
 
 .tt { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 14px; min-width: 0; border-radius: 8px 8px 0 0; font-weight: 500; }
 .tt:hover { color: var(--on-fill); }
-.tt.loc[aria-selected="true"] { background: var(--place-local); color: var(--on-fill); }
-.tt.srv[aria-selected="true"] { background: var(--place-server); color: var(--on-fill); }
+.tt.loc.on { background: var(--place-local); color: var(--on-fill); }
+.tt.srv.on { background: var(--place-server); color: var(--on-fill); }
 .tts { display: flex; gap: 2px; min-width: 0; }
 .tt > [role="tab"] { min-width: 0; max-width: 200px; height: 100%; display: flex; align-items: center; gap: 8px; }
-.tt .x { flex: none; width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; }
+.tt .x { cursor: pointer; flex: none; width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; }
 .tt .x:hover { background: var(--fill-hover-strong); }
 .tt .x .i { width: 14px; height: 14px; }
 

@@ -14,18 +14,14 @@ import { type DeskWindow, type Placed, rectOf, type Size, WINDOWS } from './layo
 import { playOpening, useFirstEntrance } from './opening';
 import { ServerPanel } from './ServerPanel';
 
-export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () => void }) {
+/** onLeave: закрыть предупреждение о ключе и вернуться к списку. При следующем открытии сервера оно появится снова. */
+export function ServerDesk({ server, onEdit, onLeave }: { server: ServerView; onEdit: () => void; onLeave: () => void }) {
   const place = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLElement>(null);
   const { state } = server;
 
   /* До playOpening: раскрытие из списка должно остаться. */
   useFirstEntrance(place, server.id);
-
-  /* Предупреждение о ключе можно убрать со стола и вернуть кнопкой на нижней панели. */
-  const keyChanged = state.kind === 'key-changed';
-  const [aside, setAside] = useState(false);
-  useEffect(() => { if (!keyChanged) setAside(false); }, [keyChanged]);
 
   useLayoutEffect(() => {
     const sea = area.current?.querySelector<HTMLElement>('.sea');
@@ -34,8 +30,8 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
 
   /* Окна появляются с первой связью и остаются, даже если она пропадёт: в них прочитанное и история вывода. */
   const desk = state.kind === 'online' ? deskOf(server.id) : (findDesk(server.id) ?? null);
-  const needsPerson = state.kind !== 'online' && !(keyChanged && aside) && !(desk && (state.kind === 'offline' || state.kind === 'connecting'));
-  const panel = <ServerPanel server={server} onEdit={onEdit} onClose={() => setAside(true)} />;
+  const needsPerson = state.kind !== 'online' && !(desk && (state.kind === 'offline' || state.kind === 'connecting'));
+  const panel = <ServerPanel server={server} onEdit={onEdit} onClose={onLeave} />;
 
   return (
     <div className="place" ref={place}>
@@ -44,7 +40,7 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
         {desk && <Windows desk={desk} server={server} />}
         {needsPerson && (desk ? <div className="over">{panel}</div> : panel)}
       </main>
-      <Dock server={server} desk={desk} onCompare={keyChanged && aside ? () => setAside(false) : null} />
+      <Dock server={server} desk={desk} />
     </div>
   );
 }
@@ -183,7 +179,7 @@ function Content({ place, desk, server }: { place: Place; desk: Desk; server: Se
   }
 }
 
-function Dock({ server, desk, onCompare }: { server: ServerView; desk: Desk | null; onCompare: (() => void) | null }) {
+function Dock({ server, desk }: { server: ServerView; desk: Desk | null }) {
   const { state } = server;
   const lost = (state.kind === 'offline' && state.dropped) || state.kind === 'key-changed';
   return (
@@ -206,11 +202,6 @@ function Dock({ server, desk, onCompare }: { server: ServerView; desk: Desk | nu
         {state.kind === 'offline' && (
           <button type="button" className="btn small" disabled={state.nextAttemptAt === null} onClick={() => void window.isobath.servers.connect(server.id)}>
             Подключиться сейчас
-          </button>
-        )}
-        {onCompare && (
-          <button type="button" className="btn small" onClick={onCompare}>
-            Сравнить ключи
           </button>
         )}
         {desk && state.kind === 'online' && (

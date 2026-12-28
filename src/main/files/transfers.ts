@@ -155,6 +155,21 @@ export class TransferManager {
     for (const [id, { view }] of this.jobs) if (view.serverId === serverId) this.cancel(id);
   }
 
+  /** Сколько передач ещё не закончено. */
+  get unfinished(): number {
+    return [...this.jobs.values()].filter(({ view }) => view.state.kind !== 'done' && view.state.kind !== 'failed').length;
+  }
+
+  /** Человек решил закрыть приложение: убираем недописанное и здесь, и на сервере. */
+  async abandon(): Promise<void> {
+    const jobs = [...this.jobs.values()].filter(({ view }) => view.state.kind !== 'done');
+    this.jobs.clear();
+    await Promise.all(jobs.map(async (job) => {
+      job.run?.abort();
+      await this.discard(job);
+    }));
+  }
+
   /** Приложение закрывается: недокачанное не оставляем в «Загрузках». */
   dispose(): void {
     clearInterval(this.timer);

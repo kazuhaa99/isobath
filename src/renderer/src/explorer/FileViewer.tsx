@@ -39,7 +39,7 @@ export function FileViewer({ explorer, file, entry, onSuggest }: Props) {
         <span className="grow" />
         {meta && content?.kind !== 'binary' && content?.kind !== 'large-image' && download}
       </div>
-      <Body explorer={explorer} file={file} name={name} download={download} onSuggest={onSuggest} />
+      <Body explorer={explorer} file={file} broken={entry?.link === 'broken'} name={name} download={download} onSuggest={onSuggest} />
       {content?.kind === 'text' && content.next !== null && meta && (
         <div className="more" role="status">
           <span className="num">{problem ? problem.message : `Показано начало: ${bytes(content.next)} из ${bytes(meta.size)}`}</span>
@@ -52,9 +52,10 @@ export function FileViewer({ explorer, file, entry, onSuggest }: Props) {
   );
 }
 
-function Body({ explorer, file, name, download, onSuggest }: { explorer: Explorer; file: FileState; name: string; download: React.ReactNode; onSuggest: (command: string) => void }) {
+function Body({ explorer, file, broken, name, download, onSuggest }: { explorer: Explorer; file: FileState; broken: boolean; name: string; download: React.ReactNode; onSuggest: (command: string) => void }) {
   const { path, meta, content, problem, busy } = file;
   if (!content && problem) {
+    if (broken) return <Empty icon={FileQuestion} title="Ссылка ведёт в никуда" text="Файл, на который она указывала, удалён или переименован." />;
     if (problem.code === 'no-access') {
       return (
         <Empty icon={LockKeyhole} title="Нет прав на этот файл" text={`${problem.message} Откройте его в терминале через sudo: приложение подставит команду, но запустите её вы сами.`}>
