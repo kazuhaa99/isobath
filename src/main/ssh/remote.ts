@@ -32,9 +32,21 @@ echo "groups=$(id -Gn 2>/dev/null)"
 echo "shell=\${SHELL##*/}"
 command -v sudo >/dev/null 2>&1 && echo sudo=1
 command -v pwsh >/dev/null 2>&1 && echo pwsh=1
+echo "cores=$(nproc 2>/dev/null)"
+echo "clock=$(date '+%s %z' 2>/dev/null)"
 exit 0`;
 
-export function parseFacts(text: string): ServerFacts {
+/** Часы сервера: на сколько они расходятся с нашими и в каком он поясе. */
+export function parseClock(text: string | undefined, now: number): ServerFacts['clock'] {
+  const match = /^(\d{9,11}) ([+-])(\d\d)(\d\d)$/.exec(text ?? '');
+  if (!match) return null;
+  const zone = (Number(match[3]) * 60 + Number(match[4])) * (match[2] === '-' ? -1 : 1);
+  const skew = Number(match[1]) * 1000 - now;
+  /* Секунда-другая – это дорога до сервера, а не ошибка часов. */
+  return { zone, skew: Math.abs(skew) < 3000 ? 0 : skew };
+}
+
+export function parseFacts(text: string, now = Date.now()): ServerFacts {
   const values = new Map(text.split('\n').map((line) => {
     const at = line.indexOf('=');
     return [line.slice(0, at), line.slice(at + 1).trim()] as const;
@@ -42,7 +54,7 @@ export function parseFacts(text: string): ServerFacts {
   const clean = (value: string | undefined, fallback: string): string => (value && /^[\w.+-]{1,32}$/.test(value) ? value : fallback);
   const groups = (values.get('groups') ?? '').split(/\s+/);
   const admin = values.get('uid') === '0' ? 'root' : values.has('sudo') && groups.some((group) => ['sudo', 'wheel', 'admin'].includes(group)) ? 'sudo' : 'none';
-  return { os: clean(values.get('os'), ''), shell: clean(values.get('shell'), 'оболочка'), admin, pwsh: values.has('pwsh') };
+  return { os: clean(values.get('os'), ''), shell: clean(values.get('shell'), 'оболочка'), admin, pwsh: values.has('pwsh'), cores: Number(values.get('cores')) || null, clock: parseClock(values.get('clock'), now) };
 }
 
 export const readFacts = async (client: Client): Promise<ServerFacts> => parseFacts(await runText(client, FACTS));

@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
+import { between, play } from '../lib/motion';
 
 /** Места, которые уже открывали. Вход проигрывается один раз, при возврате на вкладку всё стоит на местах. */
 const entered = new Set<string>();
@@ -20,18 +21,9 @@ export function openFrom(element: Element | null): void {
   origin = element?.getBoundingClientRect() ?? null;
 }
 
-/* Сборка сокращает 240ms до .24s, поэтому учитываем обе записи. */
-const milliseconds = (value: string): number => Number.parseFloat(value) * (value.trim().endsWith('ms') ? 1 : 1000);
-
 /** Миниатюра сервера вырастает в фон его стола. */
 export function playOpening(sea: HTMLElement): void {
   const from = origin;
   origin = null;
-  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const to = sea.getBoundingClientRect();
-  const style = getComputedStyle(sea);
-  sea.animate(
-    [{ transformOrigin: '0 0', transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width}, ${from.height / to.height})` }, { transformOrigin: '0 0', transform: 'none' }],
-    { duration: milliseconds(style.getPropertyValue('--slow')), easing: style.getPropertyValue('--ease').trim() },
-  );
+  if (from) play(sea, [{ transformOrigin: '0 0', transform: between(from, sea.getBoundingClientRect()) }, { transformOrigin: '0 0', transform: 'none' }], 'slow');
 }

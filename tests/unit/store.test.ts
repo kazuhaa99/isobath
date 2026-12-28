@@ -73,7 +73,7 @@ it('испорченный список серверов не затираетс
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const file = path.join(dir, 'servers.json');
   await writeFile(file, '[{"id": сломано');
-  const store = new ServerStore(file, path.join(dir, 'seen.json'));
+  const store = new ServerStore(file, path.join(dir, 'seen.json'), path.join(dir, 'maps.json'));
   await store.load();
   expect(store.servers).toEqual([]);
   expect(await readFile(`${file}.broken`, 'utf8')).toContain('сломано');

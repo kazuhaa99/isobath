@@ -1,6 +1,7 @@
 import type { Stats } from 'ssh2';
 import { IMAGE_LIMIT, PART_LIMIT, type Entry, type EntryKind, type FileMeta, type FilesStart, type Folder, type OpenedFile, type PlaceKind, type TextEncoding, type TextPart } from '../../shared/files';
 import { UserError } from '../ipc/router';
+import { decodeInto } from '../ssh/quote';
 import { runText } from '../ssh/remote';
 import { decodePart, readContent } from './content';
 import { isSafeName, joinRemote } from './paths';
@@ -134,6 +135,12 @@ export class FileBrowser {
       const ended = bytes.length <= PART_LIMIT;
       return decodePart(ended ? bytes : bytes.subarray(0, PART_LIMIT), from, ended, encoding);
     });
+  }
+
+  /** Имя владельца папки. SFTP отдаёт только номер, поэтому спрашиваем командой. */
+  async owner(path: string): Promise<string | null> {
+    const name = (await runText(this.link.connection, `${decodeInto('path', path)}; stat -c %U -- "$path"`).catch(() => '')).trim();
+    return /^[\w.@-]{1,64}\$?$/.test(name) && name !== 'UNKNOWN' ? name : null;
   }
 
   private async withFile<T>(path: string, read: (sftp: Sftp, handle: Buffer, meta: FileMeta) => Promise<T>): Promise<T> {

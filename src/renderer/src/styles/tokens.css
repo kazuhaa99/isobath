@@ -29,7 +29,7 @@
   --action-ink: #143F94;
   --folder: #D5E1E9;
   --track: #D5E1F7;
-  --line-number: #6A7B89;
+  --line-number: #5F7080;
 
   /* Подсветка кода */
   --t-key: #174CB5;
@@ -54,6 +54,7 @@
   --c-data: #86B7F2;
   --c-logs: #E8852B;
   --c-home: #118A8A;
+  --c-home-deep: #0F7C7C;
   --c-rest: #93A4B1;
   --c-free: #DCE5EB;
 
@@ -62,6 +63,10 @@
 
   --r-win: 10px;
   --r-ctl: 6px;
+
+  --hatch: repeating-linear-gradient(135deg, #D3DDE4 0 6px, #E4EAEE 6px 12px);
+  --tint-light: rgba(255, 255, 255, .13);
+  --tint-dark: rgba(18, 33, 46, .08);
 
   --shadow-back: 0 2px 6px rgba(18, 48, 72, .10);
   --shadow-win: 0 2px 4px rgba(18, 48, 72, .10), 0 14px 36px rgba(18, 48, 72, .20);

@@ -3,6 +3,8 @@ import { Explorer } from '../explorer/explorer';
 import { nameOf, visible } from '../lib/paths';
 import { serverStore } from '../servers/store';
 import { TerminalSession } from '../terminal/session';
+import { DiskModel } from '../disk/model';
+import { type DeskWindow, homeLayout, type Layout, readLayout, type Rect, type Shown } from './layout';
 import { forgetEntrance } from './opening';
 
 export interface DeskTab {
@@ -13,33 +15,35 @@ export interface DeskTab {
   session: TerminalSession;
 }
 
-export type DeskWindow = 'explorer' | 'terminal';
-
 interface Snapshot {
   tabs: DeskTab[];
   active: string;
-  /** Окна, которые стоят на столе. Остальные свёрнуты в нижнюю панель. */
-  shown: Record<DeskWindow, boolean>;
-  /** Окно во весь стол. */
-  large: DeskWindow | null;
-  front: DeskWindow;
+  layout: Layout;
+  /** Меняется, когда окна разложили заново: им надо доехать до новых мест. */
+  arranged: number;
 }
+
+const storageKey = (serverId: string): string => `desk:${serverId}`;
+
+/** Верхнее из окон, которые стоят на столе. */
+export const frontOf = ({ order, windows }: Layout): DeskWindow | null => order.findLast((window) => windows[window].shown === 'open') ?? null;
 
 /** Стол одного сервера: проводник, терминалы и расстановка. Живёт, пока открыта вкладка сервера. */
 export class Desk {
   readonly explorer: Explorer;
+  readonly disk: DiskModel;
   private snapshot: Snapshot;
   private readonly listeners = new Set<() => void>();
   private folders = 0;
 
   constructor(readonly serverId: string) {
     this.explorer = new Explorer(serverId);
+    this.disk = new DiskModel(serverId);
     this.snapshot = {
       tabs: [this.tab('shell', 'shell', null, null), { key: 'local', kind: 'local', label: null, session: new TerminalSession({ kind: 'local' }) }],
       active: 'shell',
-      shown: { explorer: true, terminal: true },
-      large: null,
-      front: 'terminal',
+      layout: readLayout(localStorage.getItem(storageKey(serverId))),
+      arranged: 0,
     };
   }
 
@@ -51,7 +55,7 @@ export class Desk {
   readonly getSnapshot = (): Snapshot => this.snapshot;
 
   select(active: string): void {
-    this.update({ active, front: 'terminal' });
+    this.update({ active });
   }
 
   openPwsh(): void {
@@ -91,41 +95,71 @@ export class Desk {
     this.snapshot.tabs.find(({ key }) => key === this.snapshot.active)?.session.insert(command);
   }
 
-  focus(front: DeskWindow): void {
-    if (this.snapshot.front !== front) this.update({ front });
+  focus(window: DeskWindow): void {
+    const { layout } = this.snapshot;
+    if (layout.order.at(-1) !== window) this.arrange({ order: raise(layout.order, window) });
   }
 
-  /** Кнопка на нижней панели: показывает окно, выводит вперёд, а переднее сворачивает. */
+  /** Кнопка на нижней панели: открывает окно, выводит вперёд, а переднее сворачивает. */
   press(window: DeskWindow): void {
-    const { shown, front, large } = this.snapshot;
-    const covered = large !== null && large !== window;
-    if (shown[window] && front === window && !covered) return this.hide(window);
-    this.update({ shown: { ...shown, [window]: true }, front: window, large: covered ? null : large });
+    const { layout } = this.snapshot;
+    if (layout.windows[window].shown === 'open' && frontOf(layout) === window) this.show(window, 'min');
+    else this.show(window, 'open');
   }
 
-  hide(window: DeskWindow): void {
-    const { shown, large } = this.snapshot;
-    const other: DeskWindow = window === 'explorer' ? 'terminal' : 'explorer';
-    this.update({ shown: { ...shown, [window]: false }, large: large === window ? null : large, front: shown[other] ? other : window });
+  show(window: DeskWindow, shown: Shown): void {
+    const { windows, order, large } = this.snapshot.layout;
+    this.arrange({
+      windows: { ...windows, [window]: { ...windows[window], shown } },
+      order: shown === 'open' ? raise(order, window) : order,
+      large: shown === 'open' || large !== window ? large : null,
+    });
+  }
+
+  place(window: DeskWindow, rect: Rect): void {
+    const { windows, large } = this.snapshot.layout;
+    this.arrange({ windows: { ...windows, [window]: { ...windows[window], rect } }, large: large === window ? null : large });
   }
 
   resize(window: DeskWindow): void {
-    this.update({ large: this.snapshot.large === window ? null : window, front: window });
+    const { large, order } = this.snapshot.layout;
+    this.arrange({ large: large === window ? null : window, order: raise(order, window) });
+  }
+
+  /** «Разложить окна»: все на столе и на исходных местах. */
+  tidy(): void {
+    this.update({ arranged: this.snapshot.arranged + 1 });
+    this.arrange({ ...homeLayout(), order: ['disk', 'load', 'terminal', 'explorer'] });
+  }
+
+  /** Открывает папку в проводнике из другого окна. */
+  openFolder(path: string): void {
+    this.explorer.go(path);
+    if (this.snapshot.layout.large !== null && this.snapshot.layout.large !== 'explorer') this.arrange({ large: null });
+    this.show('explorer', 'open');
   }
 
   online(): void {
     this.explorer.serverIsOnline();
+    this.disk.serverIsOnline();
     for (const { session } of this.snapshot.tabs) session.serverIsOnline();
   }
 
   dispose(): void {
     this.explorer.dispose();
+    this.disk.dispose();
     for (const { session } of this.snapshot.tabs) session.dispose();
   }
 
   private showTerminal(active: string): void {
-    const { shown, large } = this.snapshot;
-    this.update({ active, front: 'terminal', shown: { ...shown, terminal: true }, large: large === 'explorer' ? null : large });
+    this.update({ active });
+    this.show('terminal', 'open');
+  }
+
+  private arrange(change: Partial<Layout>): void {
+    const layout = { ...this.snapshot.layout, ...change };
+    localStorage.setItem(storageKey(this.serverId), JSON.stringify(layout));
+    this.update({ layout });
   }
 
   private tab(key: string, kind: 'shell' | 'pwsh' | 'folder', label: string | null, folder: string | null): DeskTab {
@@ -146,8 +180,13 @@ export class Desk {
   }
 }
 
+const raise = (order: DeskWindow[], window: DeskWindow): DeskWindow[] => [...order.filter((other) => other !== window), window];
+
 const desks = new Map<string, Desk>();
 const online = new Set<string>();
+
+/** Сервер убрали из списка: его расстановка больше не нужна. */
+export const forgetLayout = (serverId: string): void => localStorage.removeItem(storageKey(serverId));
 
 /* Оболочки открываются заново, как только основной процесс сообщил о связи. */
 serverStore.subscribe(() => {

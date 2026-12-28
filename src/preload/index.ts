@@ -45,6 +45,17 @@ const api: IsobathApi = {
     onProgress: (listener) => subscribe(Channel.filesProgress, listener),
     open: (serverId, path, whole) => ipcRenderer.invoke(Channel.filesOpen, serverId, path, whole),
     more: (serverId, path, from, encoding) => ipcRenderer.invoke(Channel.filesMore, serverId, path, from, encoding),
+    owner: (serverId, path) => ipcRenderer.invoke(Channel.filesOwner, serverId, path),
+  },
+  disk: {
+    info: (serverId) => ipcRenderer.invoke(Channel.diskInfo, serverId),
+    start: (serverId, mount) => ipcRenderer.invoke(Channel.diskStart, serverId, mount),
+    stop: (serverId) => ipcRenderer.send(Channel.diskStop, serverId),
+    onStep: (listener) => subscribe(Channel.diskStep, listener),
+  },
+  load: {
+    watch: (serverId, on) => ipcRenderer.send(Channel.loadWatch, serverId, on),
+    onProcesses: (listener) => subscribe(Channel.loadProcesses, listener),
   },
   upload: {
     pick: (serverId, folder) => ipcRenderer.invoke(Channel.uploadPick, serverId, folder),

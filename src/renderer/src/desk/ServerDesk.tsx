@@ -1,11 +1,16 @@
-import { FolderTree, Maximize2, Minimize2, Minus, Terminal } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Activity, FolderTree, LayoutDashboard, LayoutGrid, Terminal } from 'lucide-react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ServerView } from '../../../shared/servers';
 import { Countdown } from '../components/Countdown';
 import { SeaMap } from '../components/SeaMap';
+import { DiskWindow } from '../disk/DiskWindow';
 import { ExplorerWindow } from '../explorer/ExplorerWindow';
+import { between, play } from '../lib/motion';
+import { LoadWindow } from '../load/LoadWindow';
 import { TerminalWindow } from '../terminal/TerminalWindow';
-import { type Desk, type DeskWindow, deskOf, findDesk } from './desks';
+import { type Desk, deskOf, findDesk, frontOf } from './desks';
+import type { Place } from './Frame';
+import { type DeskWindow, type Placed, rectOf, type Size, WINDOWS } from './layout';
 import { playOpening, useFirstEntrance } from './opening';
 import { ServerPanel } from './ServerPanel';
 
@@ -34,7 +39,7 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
 
   return (
     <div className="place" ref={place}>
-      <main className="desk" ref={area}>
+      <main className={`desk${desk ? ' free' : ''}`} ref={area}>
         <SeaMap seed={server.fingerprint ?? server.id} />
         {desk && <Windows desk={desk} server={server} />}
         {needsPerson && (desk ? <div className="over">{panel}</div> : panel)}
@@ -44,51 +49,118 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
   );
 }
 
-const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: 'PowerShell' };
+const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: 'PowerShell', load: 'Нагрузка', disk: 'Карта диска' };
+const ICONS = { explorer: FolderTree, terminal: Terminal, load: Activity, disk: LayoutDashboard };
 
 function Windows({ desk, server }: { desk: Desk; server: ServerView }) {
-  const { tabs, active, shown, large, front } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
+  const area = useRef<HTMLDivElement>(null);
+  const { layout, arranged } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
+  const [size, setSize] = useState<Size | null>(null);
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return undefined;
+    const measure = (): void => setSize((now) => (now?.w === element.clientWidth && now.h === element.clientHeight ? now : { w: element.clientWidth, h: element.clientHeight }));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  /* Ctrl+Shift, а не Ctrl: просто Ctrl с цифрой нужен программам в терминале. */
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (!event.ctrlKey || !event.shiftKey || event.altKey || document.querySelector('dialog[open]')) return;
+      const index = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(event.code);
+      if (index < 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const window = WINDOWS[index];
+      if (window) desk.press(window);
+      else desk.tidy();
+    };
+    addEventListener('keydown', onKey, true);
+    return () => removeEventListener('keydown', onKey, true);
+  }, [desk]);
+
+  const slots = size && WINDOWS.map((window) => (
+    <Slot
+      key={window}
+      placed={layout.windows[window]}
+      jump={`${arranged} ${layout.large === window}`}
+      place={{ desk, window, area: size, rect: rectOf(layout, window, size), large: layout.large === window, front: frontOf(layout) === window, level: layout.order.indexOf(window) + 1 }}
+      render={(place) => <Content place={place} desk={desk} server={server} />}
+    />
+  ));
+  return <div className="windows" ref={area}>{slots}</div>;
+}
+
+/** Окно выходит из своей кнопки на нижней панели и сворачивается в неё. */
+function Slot({ placed: { shown }, jump, place, render }: { placed: Placed; jump: string; place: Omit<Place, 'element'>; render: (place: Place) => ReactNode }) {
+  const element = useRef<HTMLElement>(null);
+  const [present, setPresent] = useState(shown === 'open');
+  const was = useRef<{ shown: string | null; jump: string; box: DOMRect | null }>({ shown: null, jump, box: null });
+  if (shown === 'open' && !present) setPresent(true);
+
+  useLayoutEffect(() => {
+    const node = element.current;
+    const before = was.current;
+    was.current = { shown, jump, box: before.box };
+    if (!node) return undefined;
+    const berth = document.getElementById(`berth-${place.window}`)?.getBoundingClientRect();
+    if (shown !== 'open') {
+      const box = node.getBoundingClientRect();
+      const end = shown === 'min' && berth ? between(berth, box) : 'scale(.97)';
+      const leaving = play(node, [{ transform: 'none', opacity: 1 }, { opacity: shown === 'min' ? 1 : 0, offset: 0.5 }, { transform: end, opacity: 0 }], shown === 'min' ? 'base' : 'fast', { fill: 'forwards' });
+      if (!leaving) return void setPresent(false);
+      leaving.onfinish = () => setPresent(false);
+      return () => leaving.cancel();
+    }
+    if (before.shown === null) play(node, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 'enter', { fill: 'backwards', delay: WINDOWS.indexOf(place.window) * 30 });
+    else if (before.shown !== 'open' && berth) play(node, [{ transform: between(berth, node.getBoundingClientRect()), opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: 'none', opacity: 1 }], 'slow');
+    else if (before.jump !== jump && before.box) {
+      const now = node.getBoundingClientRect();
+      if (now.x !== before.box.x || now.y !== before.box.y || now.width !== before.box.width || now.height !== before.box.height) play(node, [{ transform: between(before.box, now) }, { transform: 'none' }], 'slow');
+    }
+    return undefined;
+  }, [shown, jump, present, place.window]);
+
+  /* Запоминаем место после каждой отрисовки, чтобы знать, откуда ехать в следующий раз. */
+  useLayoutEffect(() => {
+    if (element.current && shown === 'open') was.current.box = new DOMRect((element.current.offsetParent?.getBoundingClientRect().x ?? 0) + place.rect.x, (element.current.offsetParent?.getBoundingClientRect().y ?? 0) + place.rect.y, place.rect.w, place.rect.h);
+  });
+
+  return present ? render({ ...place, element }) : null;
+}
+
+function Content({ place, desk, server }: { place: Place; desk: Desk; server: ServerView }) {
+  const { tabs, active } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
   const session = tabs.find(({ key }) => key === active)?.session;
   const tellsFolder = useSyncExternalStore(session?.subscribe ?? desk.subscribe, () => session?.getSnapshot().tellsFolder ?? false);
   const { facts, name, state } = server;
-  const onDesk = (window: DeskWindow): boolean => shown[window] && (large === null || large === window);
-  const both = onDesk('explorer') && onDesk('terminal');
+  const online = state.kind === 'online';
 
-  const controls = (window: DeskWindow): ReactNode => {
-    const wide = large === window;
-    return (
-      <>
-        <button type="button" className="icon-btn" title="Свернуть" aria-label={`Свернуть: ${NAMES[window]}`} onClick={() => desk.hide(window)}>
-          <Minus className="i" aria-hidden="true" />
-        </button>
-        {(both || wide) && (
-          <button type="button" className="icon-btn" title={wide ? 'Вернуть размер' : 'Во весь стол'} aria-label={`${wide ? 'Вернуть размер' : 'Во весь стол'}: ${NAMES[window]}`} onClick={() => desk.resize(window)}>
-            {wide ? <Minimize2 className="i" aria-hidden="true" /> : <Maximize2 className="i" aria-hidden="true" />}
-          </button>
-        )}
-      </>
-    );
-  };
-  const look = (window: DeskWindow): string => (front === window || !both ? ' active' : '');
-
-  return (
-    <>
-      {onDesk('explorer') && (
+  switch (place.window) {
+    case 'explorer':
+      return (
         <ExplorerWindow
+          place={place}
           explorer={desk.explorer}
           serverName={name}
-          online={state.kind === 'online'}
+          online={online}
           shell={facts?.shell ?? null}
           tellsFolder={tellsFolder}
-          className={look('explorer')}
-          controls={controls('explorer')}
           onTerminal={(folder) => desk.openTerminalAt(folder)}
           onSuggest={(command) => desk.suggest(command)}
-          onFocus={() => desk.focus('explorer')}
         />
-      )}
-      {onDesk('terminal') && (
+      );
+    case 'load':
+      return <LoadWindow place={place} server={server} />;
+    case 'disk':
+      return <DiskWindow place={place} desk={desk} online={online} />;
+    case 'terminal':
+      return (
         <TerminalWindow
+          place={place}
           tabs={tabs.map(({ key, kind, label, session: own }) => ({
             key,
             label: label ?? (kind === 'pwsh' ? 'PowerShell на сервере' : kind === 'local' ? 'Этот компьютер' : name),
@@ -99,9 +171,6 @@ function Windows({ desk, server }: { desk: Desk; server: ServerView }) {
           active={active}
           onSelect={(key) => desk.select(key)}
           serverName={name}
-          className={look('terminal')}
-          controls={controls('terminal')}
-          onFocus={() => desk.focus('terminal')}
           offer={
             facts?.pwsh && active === 'shell' && !tabs.some(({ key }) => key === 'pwsh') ? (
               <button type="button" onClick={() => desk.openPwsh()}>
@@ -110,9 +179,8 @@ function Windows({ desk, server }: { desk: Desk; server: ServerView }) {
             ) : null
           }
         />
-      )}
-    </>
-  );
+      );
+  }
 }
 
 function Dock({ server, desk, onCompare }: { server: ServerView; desk: Desk | null; onCompare: (() => void) | null }) {
@@ -134,6 +202,7 @@ function Dock({ server, desk, onCompare }: { server: ServerView; desk: Desk | nu
       </div>
       {desk && <Berths desk={desk} />}
       <div className="end">
+        {state.kind === 'online' && server.facts?.clock && <ServerClock clock={server.facts.clock} />}
         {state.kind === 'offline' && (
           <button type="button" className="btn small" disabled={state.nextAttemptAt === null} onClick={() => void window.isobath.servers.connect(server.id)}>
             Подключиться сейчас
@@ -144,29 +213,46 @@ function Dock({ server, desk, onCompare }: { server: ServerView; desk: Desk | nu
             Сравнить ключи
           </button>
         )}
+        {desk && state.kind === 'online' && (
+          <button type="button" className="btn small" aria-label="Разложить окна" title="Разложить окна, Ctrl+Shift+5" onClick={() => desk.tidy()}>
+            <LayoutGrid className="i" aria-hidden="true" />
+            <span className="long">Разложить окна</span>
+          </button>
+        )}
       </div>
     </footer>
   );
 }
 
-const ICONS = { explorer: FolderTree, terminal: Terminal };
-
-/** Место каждого окна на нижней панели. Черта показывает, что окно стоит на столе. */
+/** Место каждого окна на нижней панели. Длинная черта – окно на столе, короткая – свёрнуто. */
 function Berths({ desk }: { desk: Desk }) {
-  const { shown, front } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
+  const { layout } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
+  const front = frontOf(layout);
   return (
     <div className="berths" role="group" aria-label="Окна">
-      {(['explorer', 'terminal'] as const).map((window) => {
+      {WINDOWS.map((window, index) => {
         const Icon = ICONS[window];
+        const { shown } = layout.windows[window];
         return (
-          <button key={window} type="button" className={`berth${shown[window] && front === window ? ' front' : ''}`} aria-pressed={shown[window]} onClick={() => desk.press(window)}>
+          <button key={window} id={`berth-${window}`} type="button" className={`berth ${shown}${front === window ? ' front' : ''}`} aria-pressed={shown === 'open'} aria-label={NAMES[window]} title={`${NAMES[window]}, Ctrl+Shift+${index + 1}`} onClick={() => desk.press(window)}>
             <Icon className="i" aria-hidden="true" />
-            {NAMES[window]}
+            <span className="long">{NAMES[window]}</span>
           </button>
         );
       })}
     </div>
   );
+}
+
+/** Время на сервере: по нему записаны журналы и расписания. */
+function ServerClock({ clock }: { clock: NonNullable<NonNullable<ServerView['facts']>['clock']> }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  const time = useMemo(() => new Date(now + clock.skew + clock.zone * 60_000).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }), [now, clock]);
+  return <span className="muted num clock">{`На сервере ${time}`}</span>;
 }
 
 function describe({ state }: ServerView): ReactNode {

@@ -18,7 +18,7 @@ describe('экранирование', () => {
 
 describe('ответы сервера', () => {
   it('узнаёт права и PowerShell', () => {
-    expect(parseFacts('os=Linux\nuid=1000\ngroups=deploy sudo\nshell=bash\nsudo=1\npwsh=1\n')).toEqual({ os: 'Linux', shell: 'bash', admin: 'sudo', pwsh: true });
+    expect(parseFacts('os=Linux\nuid=1000\ngroups=deploy sudo\nshell=bash\nsudo=1\npwsh=1\n')).toEqual({ os: 'Linux', shell: 'bash', admin: 'sudo', pwsh: true, cores: null, clock: null });
     expect(parseFacts('uid=0\n').admin).toBe('root');
     /* группа есть, а самой программы нет */
     expect(parseFacts('uid=1000\ngroups=sudo\n').admin).toBe('none');

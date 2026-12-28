@@ -54,6 +54,11 @@ export const invokeSchemas = {
   [Channel.filesOpen]: z.tuple([id, remotePath, z.boolean()]),
   [Channel.filesMore]: z.tuple([id, remotePath, z.int().min(1), z.enum(['utf-8', 'utf-16le', 'windows-1251'])]),
 
+  [Channel.filesOwner]: z.tuple([id, remotePath]),
+
+  [Channel.diskInfo]: z.tuple([id]),
+  [Channel.diskStart]: z.tuple([id, remotePath]),
+
   [Channel.uploadPick]: z.tuple([id, remotePath]),
   [Channel.uploadDropped]: z.tuple([id, remotePath, z.array(z.string().min(1).max(32_767)).min(1).max(1000)]),
   [Channel.uploadStart]: z.tuple([id, z.boolean()]),
@@ -68,6 +73,8 @@ export const invokeSchemas = {
 
 export const sendSchemas = {
   [Channel.filesStop]: z.tuple([id, id]),
+  [Channel.diskStop]: z.tuple([id]),
+  [Channel.loadWatch]: z.tuple([id, z.boolean()]),
   [Channel.uploadForget]: z.tuple([id]),
   [Channel.transfersCancel]: z.tuple([id]),
   [Channel.transfersRetry]: z.tuple([id]),

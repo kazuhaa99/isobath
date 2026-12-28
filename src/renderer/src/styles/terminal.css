@@ -23,7 +23,7 @@
 .where.loc { background: var(--place-local); }
 .where.srv { background: var(--place-server); }
 .where.lost { background: var(--place-lost); }
-.where button { padding: 0 8px; border-radius: 4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.where button { height: 24px; padding: 0 8px; border-radius: 4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .where button:hover { background: var(--fill-hover-strong); }
 .where .shell { margin-inline-start: auto; font-family: var(--mono); color: var(--on-fill-2); }
 

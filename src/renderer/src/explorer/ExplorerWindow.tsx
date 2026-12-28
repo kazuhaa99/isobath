@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowUp, Folder, FolderOpen, FolderSync, FolderTree, LockKeyhole, RefreshCw, Terminal, TriangleAlert, Unplug, Upload, X } from 'lucide-react';
-import { type DragEvent, Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type DragEvent, Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { Frame, type Place } from '../desk/Frame';
 import { Dialog } from '../components/Dialog';
 import { count } from '../lib/format';
 import { join, parentOf, parts, shellPath, visible } from '../lib/paths';
@@ -21,27 +22,19 @@ interface Props {
   shell: string | null;
   /** Терминал сообщает свою папку. */
   tellsFolder: boolean;
-  className: string;
-  controls: ReactNode;
+  place: Place;
   onTerminal: (folder: string) => void;
   /** Набрать команду в терминале. Запускает её человек. */
   onSuggest: (command: string) => void;
-  onFocus: () => void;
 }
 
-export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolder, className, controls, onTerminal, onSuggest, onFocus }: Props) {
+export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolder, place, onTerminal, onSuggest }: Props) {
   const state = useSyncExternalStore(explorer.subscribe, explorer.getSnapshot);
   const { path, file, canBack, follow, plan, notice, home } = state;
   const [teaching, setTeaching] = useState(false);
 
   return (
-    <section className={`win explorer${className}`} aria-label="Проводник" onPointerDownCapture={onFocus} onFocusCapture={onFocus}>
-      <div className="bar">
-        <FolderTree className="i" aria-hidden="true" />
-        <span className="name">Проводник</span>
-        <span className="grow" />
-        {controls}
-      </div>
+    <Frame place={place} name="Проводник" icon={<FolderTree className="i" aria-hidden="true" />} className="explorer">
       <div className="exp-tools">
         <button type="button" className="icon-btn" title="Назад" aria-label="Назад" disabled={!canBack} onClick={() => explorer.back()}>
           <ArrowLeft className="i" aria-hidden="true" />
@@ -63,11 +56,11 @@ export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolde
         >
           <FolderSync className="i" aria-hidden="true" />
         </button>
-        <button type="button" className="btn small quiet" disabled={!online} onClick={() => onTerminal(path)} title="Открыть терминал в этой папке">
+        <button type="button" className="btn small quiet" disabled={!online} onClick={() => onTerminal(path)} aria-label="Терминал здесь" title="Открыть терминал в этой папке">
           <Terminal className="i" aria-hidden="true" />
           <span className="long">Терминал здесь</span>
         </button>
-        <button type="button" className="btn small quiet" disabled={!online || home === null} onClick={() => void explorer.pickUpload()} title="Загрузить файлы в эту папку">
+        <button type="button" className="btn small quiet" disabled={!online || home === null} onClick={() => void explorer.pickUpload()} aria-label="Загрузить" title="Загрузить файлы в эту папку">
           <Upload className="i" aria-hidden="true" />
           <span className="long">Загрузить</span>
         </button>
@@ -105,7 +98,7 @@ export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolde
           onCancel={() => setTeaching(false)}
         />
       )}
-    </section>
+    </Frame>
   );
 }
 

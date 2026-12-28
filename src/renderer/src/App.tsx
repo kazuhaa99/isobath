@@ -2,7 +2,7 @@ import { Monitor, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Brand } from './components/Brand';
 import { SeaMap } from './components/SeaMap';
-import { closeDesk } from './desk/desks';
+import { closeDesk, forgetLayout } from './desk/desks';
 import { openFrom, useFirstEntrance } from './desk/opening';
 import { ServerDesk } from './desk/ServerDesk';
 import { AddServer } from './servers/AddServer';
@@ -67,7 +67,10 @@ export function App() {
           }}
           onAdd={() => setPlace({ kind: 'edit', id: null })}
           onEdit={({ id }) => setPlace({ kind: 'edit', id })}
-          onRemoved={closeServer}
+          onRemoved={(id) => {
+            closeServer(id);
+            forgetLayout(id);
+          }}
         />
       )}
       {place.kind === 'edit' && <AddServer key={place.id} editing={find(place.id)} onDone={openServer} onCancel={() => setPlace({ kind: 'servers' })} />}
@@ -83,7 +86,7 @@ function LocalDesk({ session }: { session: TerminalSession }) {
   return (
     <main className="desk" ref={desk}>
       <SeaMap seed="этот компьютер" />
-      <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session }]} className=" active" active="local" onSelect={() => undefined} />
+      <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session }]} active="local" onSelect={() => undefined} />
     </main>
   );
 }

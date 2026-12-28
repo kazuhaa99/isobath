@@ -27,7 +27,11 @@
 
 .place { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .desk { flex: 1; min-height: 0; position: relative; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
-@media (max-height: 760px) { .desk { padding: 12px; gap: 12px; } }
+@media (max-width: 1240px) { .dock .end .long { display: none; } }
+@media (max-width: 1080px) {
+  .clock { display: none; }
+  .dock.lost .berths .long { display: none; }
+}
 .sea { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 .win {
@@ -40,15 +44,23 @@
 .bar .name { font-weight: 600; }
 .win.active .bar .name { color: var(--ink); }
 
+/* Окна, которые двигают. Появление и сворачивание проигрывает сам стол. */
+.desk.free { display: block; padding: 0; overflow: hidden; }
+.windows { position: absolute; inset: 0; }
+.win.free { position: absolute; animation: none; transform-origin: 0 0; }
+.win.free > .bar { touch-action: none; cursor: default; }
+.win.free > .bar:focus-visible { outline-offset: -2px; border-radius: var(--r-win) var(--r-win) 0 0; }
+.grip { position: absolute; right: 0; bottom: 0; z-index: 4; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none; }
+
 /* Нижняя панель */
 .dock { flex: none; height: 56px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 0 16px; background: var(--bg); border-top: 1px solid var(--line); position: relative; }
 .dock.lost { background: var(--warn-soft); border-top-color: var(--warn-line); }
 .dock .thumb { width: 40px; height: 36px; }
 .dock .who { min-width: 0; display: flex; align-items: center; gap: 12px; }
 .dock .who > div { min-width: 0; }
-.dock .end { grid-column: 3; justify-self: end; display: flex; gap: 8px; }
+.dock .end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 16px; white-space: nowrap; }
 .dock strong { display: block; font-weight: 600; line-height: 18px; }
-.dock .state { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.dock .state { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
 .dock.lost .state { color: var(--warn); font-weight: 500; }
 .berths { grid-column: 2; display: flex; gap: 4px; }
 .berth {
@@ -61,9 +73,10 @@
 .berth[aria-pressed="true"] { color: var(--ink); }
 .berth::after {
   content: ""; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 1px;
-  background: var(--action); transform: scaleX(.2); transition: transform var(--base) var(--ease);
+  background: var(--action); transform: scaleX(0); transition: transform var(--base) var(--ease);
 }
-.berth[aria-pressed="true"]::after { transform: scaleX(1); }
+.berth.min::after { transform: scaleX(.2); }
+.berth.open::after { transform: scaleX(1); }
 .dock .btn { animation: appear var(--base) var(--ease); }
 .thumb { flex: none; display: block; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--desk); }
 .thumb canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -82,7 +95,7 @@
 .panel form .acts { margin-top: 0; }
 .panel.wide { width: min(640px, 100%); }
 .panel form { width: 100%; display: grid; gap: 12px; margin-top: 8px; }
-.over { position: absolute; inset: 0; z-index: 5; display: flex; padding: 24px; background: var(--veil); animation: appear var(--fast) var(--ease); }
+.over { position: absolute; inset: 0; z-index: 20; display: flex; padding: 24px; background: var(--veil); animation: appear var(--fast) var(--ease); }
 
 .keys { width: 100%; display: grid; gap: 12px; margin: 8px 0; }
 .keys > div { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; align-items: center; }

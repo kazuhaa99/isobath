@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ServerProgram, TerminalSize } from '../../shared/ipc';
+import type { ProcessLoad, ScanStep } from '../../shared/disk';
 import type { CheckState, ServerDraft, ServerView } from '../../shared/servers';
 import type { FileBrowser } from '../files/browser';
 import type { TransferServer } from '../files/transfers';
@@ -11,11 +12,14 @@ import type { TerminalProcess } from '../terminal/manager';
 import { ServerCheck } from './check';
 import { probeHostKey } from './connect';
 import { ServerConnection } from './connection';
+import type { DiskScanner } from './disk';
 
 interface Events {
   servers(list: ServerView[]): void;
   check(checkId: string, state: CheckState): void;
   online(id: string): void;
+  scan(id: string, step: ScanStep): void;
+  processes(id: string, list: ProcessLoad[]): void;
 }
 
 const sameLogin = (a: ServerDraft, b: ServerDraft): boolean =>
@@ -94,6 +98,14 @@ export class ServerManager {
     return this.find(id).files;
   }
 
+  disk(id: string): DiskScanner {
+    return this.find(id).disk;
+  }
+
+  watchLoad(id: string, on: boolean): void {
+    this.find(id).watchLoad(on);
+  }
+
   transferServer(id: string): TransferServer {
     const { link, files } = this.find(id);
     return { link, uid: () => files.uid() };
@@ -148,6 +160,10 @@ export class ServerManager {
       onChange: () => this.changed(),
       onSeen: (seen) => void this.store.remember(server.id, seen),
       onOnline: () => this.events.online(server.id),
+      lastScan: this.store.lastScan(server.id),
+      onScan: (step) => this.events.scan(server.id, step),
+      onScanned: (scan) => void this.store.rememberScan(server.id, scan),
+      onProcesses: (list) => this.events.processes(server.id, list),
     });
     this.connections.set(server.id, connection);
     this.changed();

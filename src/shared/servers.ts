@@ -51,6 +51,9 @@ export interface ServerFacts {
   admin: AdminLevel;
   /** На сервере установлен PowerShell. */
   pwsh: boolean;
+  cores: number | null;
+  /** zone – сдвиг пояса в минутах, skew – насколько часы сервера спешат, миллисекунды. */
+  clock: { zone: number; skew: number } | null;
 }
 
 export interface ServerView extends ServerDraft {

@@ -7,7 +7,7 @@ const SHOP = '/var/www/shop';
 
 /** Открывает папку по частям, как человек: через дерево и список. */
 async function openShop(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Файлы сайта' }).click();
+  await page.getByRole('navigation', { name: 'Папки' }).getByRole('button', { name: 'Файлы сайта' }).click();
   await page.getByRole('option', { name: 'shop' }).dblclick();
   await expect(page.getByRole('option', { name: 'docker-compose.yml' })).toBeVisible();
 }
@@ -152,7 +152,7 @@ test('пустая папка предлагает загрузить файлы
 });
 
 test('папка на 10 000 файлов не подвешивает окно', async ({ page }) => {
-  await page.getByRole('button', { name: 'Файлы сайта' }).click();
+  await page.getByRole('navigation', { name: 'Папки' }).getByRole('button', { name: 'Файлы сайта' }).click();
   await expect(page.getByRole('option', { name: 'many' })).toBeVisible();
   await page.evaluate(() => {
     const store = window as unknown as { __gap: number };
@@ -330,19 +330,4 @@ test('без связи остаётся прочитанное, после не
   await expect(page.getByRole('option', { name: 'docker-compose.yml' })).toBeVisible();
   await server.exec('sh', '-c', `touch ${SHOP}/после-обрыва.txt`);
   await expect(page.getByRole('option', { name: 'после-обрыва.txt' })).toBeVisible({ timeout: 15_000 });
-});
-
-test('окна сворачиваются в нижнюю панель и разворачиваются во весь стол', async ({ page }) => {
-  const dock = page.getByRole('group', { name: 'Окна' });
-  const explorer = page.getByRole('region', { name: 'Проводник' });
-  const terminal = page.getByRole('region', { name: 'PowerShell' });
-  await page.getByRole('button', { name: 'Свернуть: Проводник' }).click();
-  await expect(explorer).toBeHidden();
-  await dock.getByRole('button', { name: 'Проводник' }).click();
-  await expect(explorer).toBeVisible();
-  await page.getByRole('button', { name: 'Во весь стол: Проводник' }).click();
-  await expect(terminal).toBeHidden();
-  await dock.getByRole('button', { name: 'PowerShell' }).click();
-  await expect(terminal).toBeVisible();
-  await expect(explorer).toBeVisible();
 });

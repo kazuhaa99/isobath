@@ -135,6 +135,13 @@ function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: Tr
   router.handle(Channel.filesOpen, (_sender, serverId, path, whole) => servers.files(serverId).open(path, whole));
   router.handle(Channel.filesMore, (_sender, serverId, path, from, encoding) => servers.files(serverId).more(path, from, encoding));
 
+  router.handle(Channel.filesOwner, (_sender, serverId, path) => servers.files(serverId).owner(path));
+
+  router.handle(Channel.diskInfo, (_sender, serverId) => servers.disk(serverId).info());
+  router.handle(Channel.diskStart, (_sender, serverId, mount) => servers.disk(serverId).start(mount));
+  router.on(Channel.diskStop, (_sender, serverId) => servers.disk(serverId).stop());
+  router.on(Channel.loadWatch, (_sender, serverId, on) => servers.watchLoad(serverId, on));
+
   router.handle(Channel.uploadPick, async (_sender, serverId, folder) => {
     const options = { title: 'Что загрузить на сервер', buttonLabel: 'Выбрать', properties: ['openFile', 'multiSelections'] } satisfies Electron.OpenDialogOptions;
     const { filePaths } = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
@@ -192,7 +199,7 @@ if (!app.requestSingleInstanceLock()) {
     serveApp(protocol, join(import.meta.dirname, '../renderer'));
 
     const file = (name: string): string => join(app.getPath('userData'), name);
-    const store = new ServerStore(file('servers.json'), file('last-seen.json'));
+    const store = new ServerStore(file('servers.json'), file('last-seen.json'), file('disk-maps.json'));
     const knownHosts = new KnownHosts(file('known-hosts.json'));
     const secrets = new SecretStore(file('secrets.json'), safeStorage);
     await Promise.all([store.load(), knownHosts.load(), secrets.load()]);
@@ -204,6 +211,8 @@ if (!app.requestSingleInstanceLock()) {
       servers: (list) => toWindow(Channel.serversChanged, list),
       check: (checkId, state) => toWindow(Channel.checkChanged, checkId, state),
       online: (id) => transfers.online(id),
+      scan: (id, step) => toWindow(Channel.diskStep, id, step),
+      processes: (id, list) => toWindow(Channel.loadProcesses, id, list),
     });
     const transfers: TransferManager = new TransferManager({
       server: (id) => servers.transferServer(id),

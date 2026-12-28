@@ -1,3 +1,4 @@
+import type { DiskStart, ProcessLoad, ScanStep } from './disk';
 import type { FilesStart, Folder, OpenedFile, TextEncoding, TextPart, TransferView, UploadPlan } from './files';
 import type { CheckState, ImportCandidate, ServerDraft, ServerView } from './servers';
 
@@ -30,6 +31,15 @@ export const Channel = {
   filesProgress: 'files:progress',
   filesOpen: 'files:open',
   filesMore: 'files:more',
+  filesOwner: 'files:owner',
+
+  diskInfo: 'disk:info',
+  diskStart: 'disk:start',
+  diskStop: 'disk:stop',
+  diskStep: 'disk:step',
+
+  loadWatch: 'load:watch',
+  loadProcesses: 'load:processes',
 
   uploadPick: 'upload:pick',
   uploadDropped: 'upload:dropped',
@@ -129,6 +139,18 @@ export interface IsobathApi {
     onProgress(listener: (requestId: string, count: number) => void): () => void;
     open(serverId: string, path: string, whole: boolean): Promise<Result<OpenedFile>>;
     more(serverId: string, path: string, from: number, encoding: TextEncoding): Promise<Result<TextPart>>;
+    owner(serverId: string, path: string): Promise<Result<string | null>>;
+  };
+  disk: {
+    info(serverId: string): Promise<Result<DiskStart>>;
+    start(serverId: string, mount: string): Promise<Result<void>>;
+    stop(serverId: string): void;
+    onStep(listener: (serverId: string, step: ScanStep) => void): () => void;
+  };
+  load: {
+    /** Список программ приходит, только пока за ним следят. */
+    watch(serverId: string, on: boolean): void;
+    onProcesses(listener: (serverId: string, list: ProcessLoad[]) => void): () => void;
   };
   upload: {
     /** Окно выбора файлов. Пусто, если человек передумал. */

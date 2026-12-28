@@ -1,5 +1,6 @@
 import type { Client } from 'ssh2';
 import type { ServerProgram, TerminalSize } from '../../shared/ipc';
+import type { DiskScan, ProcessLoad, ScanStep } from '../../shared/disk';
 import type { DiskParts, ServerFacts, ServerState, ServerStats, ServerView } from '../../shared/servers';
 import { FileBrowser } from '../files/browser';
 import { SftpLink } from '../files/sftp';
@@ -10,6 +11,8 @@ import type { LastSeen, StoredServer } from '../store/servers';
 import type { TerminalProcess } from '../terminal/manager';
 import { prepareCredentials } from './auth';
 import { openClient } from './connect';
+import { DiskScanner } from './disk';
+import { watchProcesses } from './processes';
 import { ConnectError, type Problem } from './problem';
 import { measureDisk, readFacts, watchStats } from './remote';
 import { openShell } from './shell';
@@ -21,6 +24,10 @@ export interface ConnectionDeps {
   onChange(): void;
   onSeen(seen: LastSeen): void;
   onOnline(): void;
+  lastScan: DiskScan | null;
+  onScan(step: ScanStep): void;
+  onScanned(scan: DiskScan): void;
+  onProcesses(list: ProcessLoad[]): void;
 }
 
 /** Паузы между попытками, секунды. Последняя повторяется. */
@@ -36,6 +43,8 @@ const SAVE_EVERY = 60_000;
 export class ServerConnection {
   readonly link = new SftpLink();
   readonly files = new FileBrowser(this.link);
+  readonly disk: DiskScanner;
+  private stopProcesses: (() => void) | null = null;
   private state: ServerState = { kind: 'idle' };
   private facts: ServerFacts | null = null;
   private stats: ServerStats | null;
@@ -52,6 +61,7 @@ export class ServerConnection {
   constructor(public server: StoredServer, private readonly deps: ConnectionDeps) {
     this.stats = deps.lastSeen.stats;
     this.parts = deps.lastSeen.parts;
+    this.disk = new DiskScanner(this.link, deps.lastScan, { step: (step) => deps.onScan(step), done: (scan) => deps.onScanned(scan) });
   }
 
   view(): ServerView {
@@ -91,6 +101,12 @@ export class ServerConnection {
     return { process, title: program === 'pwsh' ? 'PowerShell' : (this.facts?.shell ?? 'оболочка') };
   }
 
+  /** Программы видны, пока открыто окно нагрузки: незачем зря спрашивать сервер. */
+  watchLoad(on: boolean): void {
+    this.stopProcesses?.();
+    this.stopProcesses = on && this.client ? watchProcesses(this.client, (list) => this.deps.onProcesses(list)) : null;
+  }
+
   dispose(): void {
     this.stop();
     this.saveSeen();
@@ -98,6 +114,8 @@ export class ServerConnection {
 
   private stop(): void {
     clearTimeout(this.timer);
+    this.disk.stop();
+    this.watchLoad(false);
     this.run?.abort();
     this.run = null;
     this.client?.end();

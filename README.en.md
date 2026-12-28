@@ -12,13 +12,13 @@ An isobath is a line of equal depth on a nautical chart. Isobath draws such a ch
 
 ## Status
 
-Work in progress: three stages out of five are done.
+Work in progress: four stages out of five are done.
 
 - [x] Local PowerShell inside the app
 - [x] SSH with a key, an SSH agent or a password, import from `~/.ssh/config`
 - [x] Server list with groups, search and load, server terminal, reconnection
 - [x] SFTP file explorer: tree, text and image preview, downloads and uploads that resume after a dropped connection
-- [ ] Desktop windows, load charts, disk map
+- [x] Desktop: movable windows remembered per server, load charts, a disk map that explains what is safe to clean
 - [ ] Windows installer
 
 Jump hosts (`ProxyJump`) and one-time codes are not supported yet.
@@ -37,6 +37,8 @@ npm run dev
 ## What it does on your servers
 
 On launch Isobath connects to every server in the list. On each one it reads the load every three seconds (`/proc/stat`, `/proc/meminfo`, `df`) and, on connecting but at most once every six hours, measures folder sizes with `du` at the lowest priority. These commands are read-only, and the app never runs `sudo`.
+
+While the load window is open it also reads the process list from `/proc`. The disk map runs `du -x` at the lowest priority: on its own only the first time, then on request. Stopping it also stops `du` on the server. Clean-up commands are only typed into the terminal, you run them.
 
 Files are read over SFTP, one folder at a time and only when you open it. Uploading is the only action that changes the server, and the app first lists what will be added and what will be replaced. A file is uploaded under a temporary name and moved into place once complete. Whole folders cannot be transferred yet.
 

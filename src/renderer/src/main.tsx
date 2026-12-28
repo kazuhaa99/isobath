@@ -10,6 +10,8 @@ import './styles/shell.css';
 import './styles/terminal.css';
 import './styles/servers.css';
 import './styles/explorer.css';
+import './styles/load.css';
+import './styles/disk.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

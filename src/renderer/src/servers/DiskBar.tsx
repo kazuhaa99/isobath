@@ -8,6 +8,7 @@ export const CATEGORIES: { key: DiskCategory; name: string; color: string }[] = 
   { key: 'logs', name: 'Журналы', color: 'var(--c-logs)' },
   { key: 'home', name: 'Домашние папки', color: 'var(--c-home)' },
 ];
+export const categoryName = (key: DiskCategory): string => CATEGORIES.find((one) => one.key === key)?.name ?? '';
 export const REST = { name: 'Остальное', color: 'var(--c-rest)' };
 export const FREE = { name: 'Свободно', color: 'var(--c-free)' };
 
