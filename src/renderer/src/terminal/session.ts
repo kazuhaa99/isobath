@@ -4,6 +4,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import type { OpenedShell, Result, ServerProgram, TerminalSize } from '../../../shared/ipc';
+import { isMac } from '../lib/platform';
 import { parseFolder } from './folder';
 import { cleanPaste, needsConfirm } from './paste';
 import { terminalTheme } from './theme';
@@ -357,6 +358,8 @@ export class TerminalSession {
     if (ctrl && event.shiftKey && event.code === 'KeyC') return own(() => this.copy());
     if (ctrl && event.shiftKey && event.code === 'KeyV') return own(() => void this.pasteFromClipboard());
     if (event.shiftKey && !event.ctrlKey && event.code === 'Insert') return own(() => void this.pasteFromClipboard());
+    /* На Mac копируют и вставляют через Cmd, это делает меню «Правка». Ctrl+C и Ctrl+V целиком достаются оболочке. */
+    if (isMac) return event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyF' ? own(() => this.openSearch()) : true;
     /* Ctrl+C копирует выделенное, а без выделения прерывает программу. */
     if (ctrl && !event.shiftKey && event.code === 'KeyC' && this.term.hasSelection()) return own(() => this.copy());
     /* В vim и похожих программах Ctrl+V – их собственная команда, там вставка через Ctrl+Shift+V. */

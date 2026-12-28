@@ -100,6 +100,35 @@ async function askToClose(window: BrowserWindow, moves: TransferManager): Promis
   if (!window.isDestroyed()) window.close();
 }
 
+/** Без меню «Правка» на Mac не работают Cmd+C и Cmd+V. Cmd+W нет намеренно: он закрыл бы все терминалы. */
+const MAC_MENU: Electron.MenuItemConstructorOptions[] = [
+  {
+    role: 'appMenu',
+    submenu: [
+      { role: 'about', label: 'О программе Isobath' },
+      { type: 'separator' },
+      { role: 'hide', label: 'Скрыть Isobath' },
+      { role: 'hideOthers', label: 'Скрыть остальные' },
+      { role: 'unhide', label: 'Показать все' },
+      { type: 'separator' },
+      { role: 'quit', label: 'Завершить Isobath' },
+    ],
+  },
+  {
+    label: 'Правка',
+    submenu: [
+      { role: 'undo', label: 'Отменить' },
+      { role: 'redo', label: 'Повторить' },
+      { type: 'separator' },
+      { role: 'cut', label: 'Вырезать' },
+      { role: 'copy', label: 'Скопировать' },
+      { role: 'paste', label: 'Вставить' },
+      { role: 'selectAll', label: 'Выбрать все' },
+    ],
+  },
+  { label: 'Окно', submenu: [{ role: 'minimize', label: 'Свернуть' }, { role: 'zoom', label: 'Изменить масштаб окна' }] },
+];
+
 /**
  * В обычном меню Electron есть Ctrl+R и Ctrl+W: первое стёрло бы открытые терминалы, второе закрыло бы окно.
  * Оставляем только масштаб.
@@ -107,10 +136,16 @@ async function askToClose(window: BrowserWindow, moves: TransferManager): Promis
 function setMenu(): void {
   const zoom: Electron.MenuItemConstructorOptions = {
     label: 'Вид',
-    submenu: [{ role: 'zoomIn', accelerator: 'CommandOrControl+=' }, { role: 'zoomIn', accelerator: 'CommandOrControl+Plus', visible: false }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }],
+    submenu: [
+      { role: 'zoomIn', label: 'Крупнее', accelerator: 'CommandOrControl+=' },
+      { role: 'zoomIn', accelerator: 'CommandOrControl+Plus', visible: false },
+      { role: 'zoomOut', label: 'Мельче' },
+      { role: 'resetZoom', label: 'Обычный размер' },
+      { role: 'togglefullscreen', label: 'Во весь экран' },
+    ],
   };
   const developer: Electron.MenuItemConstructorOptions[] = app.isPackaged ? [] : [{ label: 'Разработка', submenu: [{ role: 'toggleDevTools' }] }];
-  const mac: Electron.MenuItemConstructorOptions[] = process.platform === 'darwin' ? [{ role: 'appMenu' }, { role: 'editMenu' }] : [];
+  const mac: Electron.MenuItemConstructorOptions[] = process.platform === 'darwin' ? MAC_MENU : [];
   Menu.setApplicationMenu(Menu.buildFromTemplate([...mac, zoom, ...developer]));
 }
 
@@ -205,7 +240,7 @@ function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: Tr
   router.handle(Channel.terminalOpenLocal, (sender, id, size) => {
     const local = localShell();
     if (!local) {
-      throw new UserError({ code: 'shell-missing', message: 'PowerShell не найден на этом компьютере. Установите его и повторите.' });
+      throw new UserError({ code: 'shell-missing', message: process.platform === 'win32' ? 'PowerShell не найден на этом компьютере. Установите его и повторите.' : 'На этом компьютере не нашлась командная оболочка.' });
     }
     terminals.open(ownerOf(sender), id, () => startLocalShell(local, size, app.getPath('home'), shellEnv(process.env, app.getVersion())));
     const build = process.platform === 'win32' ? Number(release().split('.')[2]) : NaN;
@@ -225,13 +260,8 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
-  });
-  app.on('activate', () => {
-    if (!mainWindow) createWindow();
-  });
-  app.on('before-quit', () => terminals.closeAll());
+  /* Окно одно, без него приложению нечего делать, поэтому и на Mac выходим вместе с ним. */
+  app.on('window-all-closed', () => app.quit());
 
   void app.whenReady().then(async () => {
     denyPermissions(session.defaultSession);
@@ -259,7 +289,9 @@ if (!app.requestSingleInstanceLock()) {
       changed: (list) => toWindow(Channel.transfersChanged, list),
     });
     transfers = moves;
-    app.on('before-quit', () => {
+    /* Не before-quit: на Mac после Cmd+Q человек ещё может ответить «Продолжить передачу». */
+    app.on('will-quit', () => {
+      terminals.closeAll();
       moves.dispose();
       servers.dispose();
     });

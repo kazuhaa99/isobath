@@ -20,7 +20,8 @@ export function startLocalShell(shell: ShellCommand, size: TerminalSize, cwd: st
       useConptyDll: true,
     });
   } catch {
-    throw new UserError({ code: 'shell-failed', message: `${shell.title} не запустился. Проверьте, что он открывается из меню «Пуск», и повторите.` });
+    const where = process.platform === 'win32' ? 'что он открывается из меню «Пуск»' : 'что эта оболочка открывается в обычном терминале';
+    throw new UserError({ code: 'shell-failed', message: `${shell.title} не запустился. Проверьте, ${where}, и повторите.` });
   }
   let alive = true;
   return {

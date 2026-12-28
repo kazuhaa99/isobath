@@ -9,6 +9,8 @@ import { pump, SourceChanged } from './pump';
 import { type Sftp, type SftpLink, Status, statusOf } from './sftp';
 import { Speed } from './speed';
 
+const SYSTEM = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Система';
+
 /** Сервер, с которым идёт обмен. */
 export interface TransferServer {
   link: SftpLink;
@@ -365,7 +367,7 @@ export class TransferManager {
     if (error instanceof SourceChanged) return 'Файл изменился во время передачи. Повторите.';
     const down = view.direction === 'download';
     if (localCode(error) === 'ENOSPC') return 'На этом компьютере кончилось место. Освободите его и повторите.';
-    if (localCode(error) === 'EPERM' || localCode(error) === 'EACCES') return 'Windows не разрешает писать в папку «Загрузки».';
+    if (localCode(error) === 'EPERM' || localCode(error) === 'EACCES') return `${SYSTEM} не разрешает писать в папку «Загрузки».`;
     switch (statusOf(error)) {
       case Status.noAccess:
         return down ? 'Нет прав на чтение этого файла.' : `Нет прав на запись в папку ${view.folder}.`;

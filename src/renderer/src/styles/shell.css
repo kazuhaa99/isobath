@@ -5,6 +5,8 @@
   flex: none; height: 40px; display: flex; align-items: stretch; background: var(--bg);
   padding-inline-end: 146px; app-region: drag;
 }
+/* На Mac кнопки слева, а во весь экран их нет: тогда отступ пропадает сам. */
+.mac .top { padding-inline: env(titlebar-area-x, 0px) 16px; }
 .top button { app-region: no-drag; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; font-size: 14px; font-weight: 600; }
 .brand svg { width: 18px; height: 18px; border-radius: 5px; }

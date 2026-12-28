@@ -34,11 +34,23 @@ describe('поиск PowerShell', () => {
   it('на Linux без pwsh открывает обычную оболочку', () => {
     expect(findLocalShell('linux', { PATH: '/usr/bin', SHELL: '/bin/bash' }, has('/bin/bash'))).toMatchObject({ file: '/bin/bash', title: 'bash' });
   });
+
+  it('на Mac открывает оболочку пользователя, а если она не указана – zsh', () => {
+    expect(findLocalShell('darwin', { PATH: '/usr/bin:/bin', SHELL: '/opt/homebrew/bin/fish' }, has('/opt/homebrew/bin/fish', '/bin/zsh'))).toMatchObject({ file: '/opt/homebrew/bin/fish', title: 'fish' });
+    expect(findLocalShell('darwin', { PATH: '/usr/bin:/bin' }, has('/bin/zsh', '/bin/sh'))).toEqual({ file: '/bin/zsh', args: ['-l'], title: 'zsh' });
+  });
 });
 
 it('в оболочку не попадают внутренние переменные', () => {
-  const env = shellEnv({ Path: 'C:\\x', ELECTRON_RUN_AS_NODE: '1', ISOBATH_TEST: '1', NODE_OPTIONS: '--inspect', npm_config_x: '1', EMPTY: undefined }, '0.1.0');
+  const env = shellEnv({ Path: 'C:\\x', ELECTRON_RUN_AS_NODE: '1', ISOBATH_TEST: '1', NODE_OPTIONS: '--inspect', npm_config_x: '1', EMPTY: undefined }, '0.1.0', 'win32');
   expect(env).toEqual({ Path: 'C:\\x', TERM_PROGRAM: 'Isobath', TERM_PROGRAM_VERSION: '0.1.0', COLORTERM: 'truecolor' });
+});
+
+it('на Mac оболочка получает UTF-8, если язык не задан, и не теряет заданный', () => {
+  expect(shellEnv({}, '0.1.0', 'darwin')['LANG']).toBe('en_US.UTF-8');
+  expect(shellEnv({ LANG: 'ru_RU.UTF-8' }, '0.1.0', 'darwin')['LANG']).toBe('ru_RU.UTF-8');
+  expect(shellEnv({ LC_ALL: 'ru_RU.UTF-8' }, '0.1.0', 'darwin')['LANG']).toBeUndefined();
+  expect(shellEnv({}, '0.1.0', 'linux')['LANG']).toBeUndefined();
 });
 
 describe('тормоз вывода', () => {

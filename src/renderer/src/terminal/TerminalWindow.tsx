@@ -1,6 +1,7 @@
 import { Monitor, RotateCw, Search, Server, Terminal as TerminalIcon, TriangleAlert, Unplug, X } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Frame, type Place } from '../desk/Frame';
+import { isMac, TERMINAL_NAME } from '../lib/platform';
 import { onTabKeys } from '../lib/tabs';
 import { PasteDialog } from './PasteDialog';
 import { SearchBar } from './SearchBar';
@@ -33,7 +34,7 @@ export function TerminalWindow({ tabs, active, onSelect, serverName = '', offer,
   return (
     <Frame
       place={place}
-      name="PowerShell"
+      name={TERMINAL_NAME}
       icon={<TerminalIcon className="i" aria-hidden="true" />}
       className="term"
       bar={
@@ -52,7 +53,7 @@ export function TerminalWindow({ tabs, active, onSelect, serverName = '', offer,
             ))}
           </div>
           <span className="grow" />
-          <button type="button" className="icon-btn" title="Найти, Ctrl+Shift+F" aria-label="Найти в терминале" onClick={() => tab.session.openSearch()}>
+          <button type="button" className="icon-btn" title={`Найти, ${isMac ? '⌘F' : 'Ctrl+Shift+F'}`} aria-label="Найти в терминале" onClick={() => tab.session.openSearch()}>
             <Search className="i" aria-hidden="true" />
           </button>
         </>

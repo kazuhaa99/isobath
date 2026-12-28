@@ -37,16 +37,21 @@ export function findLocalShell(platform: NodeJS.Platform, env: Env, exists: (fil
     if (exists(file)) return { file, args: ['-NoLogo'], title: 'PowerShell' };
   }
   const shell = env['SHELL'];
-  const fallback = shell && path.posix.isAbsolute(shell) && exists(shell) ? shell : '/bin/sh';
+  const usual = platform === 'darwin' ? '/bin/zsh' : '/bin/sh';
+  const fallback = shell && path.posix.isAbsolute(shell) && exists(shell) ? shell : usual;
   return exists(fallback) ? { file: fallback, args: ['-l'], title: path.posix.basename(fallback) } : null;
 }
 
-/** Среда для оболочки: всё как у пользователя, но без внутренних переменных Electron и сборки. */
-export function shellEnv(env: Env, version: string): Record<string, string> {
+/**
+ * Среда для оболочки: всё как у пользователя, но без внутренних переменных Electron и сборки.
+ * Приложение, открытое из Finder, не получает от macOS язык, и без него кириллица в оболочке ломается.
+ */
+export function shellEnv(env: Env, version: string, platform: NodeJS.Platform = process.platform): Record<string, string> {
   const clean: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined || /^(ELECTRON_|ISOBATH_|NODE_OPTIONS$|NODE_ENV|VITE_|npm_)/i.test(name)) continue;
     clean[name] = value;
   }
+  if (platform === 'darwin' && !clean['LANG'] && !clean['LC_ALL'] && !clean['LC_CTYPE']) clean['LANG'] = 'en_US.UTF-8';
   return { ...clean, TERM_PROGRAM: 'Isobath', TERM_PROGRAM_VERSION: version, COLORTERM: 'truecolor' };
 }

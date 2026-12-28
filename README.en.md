@@ -4,7 +4,7 @@
 
 [Русский](README.md)
 
-A desktop app that shows an SSH server as a small desktop. People who don't know Linux can see what is on a server and how much space it takes; experienced users get a full terminal. Windows 10 and 11 come first. The interface is in Russian only for now.
+A desktop app that shows an SSH server as a small desktop. People who don't know Linux can see what is on a server and how much space it takes; experienced users get a full terminal. Windows 10 and 11 come first, and there is a build for macOS 13 and newer. The interface is in Russian only for now.
 
 ![Server list with state, CPU, memory and disk](docs/servers.png)
 
@@ -20,6 +20,7 @@ Work in progress: all five planned stages are done, first release is being prepa
 - [x] SFTP file explorer: tree, text and image preview, downloads and uploads that resume after a dropped connection
 - [x] Desktop: movable windows remembered per server, load charts, a disk map that explains what is safe to clean
 - [x] Windows installer, no admin rights needed
+- [x] macOS build for Apple Silicon and Intel
 
 Jump hosts (`ProxyJump`) and one-time codes are not supported yet.
 
@@ -53,7 +54,7 @@ Files are read over SFTP, one folder at a time and only when you open it. Upload
 
 ## Development
 
-`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dist` (Windows installer). The last one needs Windows and Docker: test SSH servers run in containers that listen on 127.0.0.1 only.
+`npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dist` (Windows installer), `npm run dist:mac` (two `.dmg` files, run it on a Mac). The macOS build is not signed by Apple: on first launch allow it in System Settings → Privacy & Security → Open Anyway. `test:e2e` needs Windows and Docker: test SSH servers run in containers that listen on 127.0.0.1 only.
 
 ## License
 

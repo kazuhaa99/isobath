@@ -12,13 +12,12 @@ files:
   # Из зависимостей берём только то, что нужно для работы.
   - '!**/*.{map,pdb,md,ts,cc,gyp}'
   - '!node_modules/node-pty/{deps,src,third_party,scripts,typings,build}/**'
-  - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**'
   - '!node_modules/node-pty/prebuilds/*/winpty*'
   - '!node_modules/{cpu-features,nan,buildcheck,node-addon-api}/**'
   - '!node_modules/**/*.test.js'
   - '!node_modules/ssh2/{test,examples,util}/**'
 
-# conpty.dll и OpenConsole.exe запускает сама Windows, из архива она их не прочитает.
+# conpty.dll, OpenConsole.exe и spawn-helper запускает сама система, из архива она их не прочитает.
 asarUnpack:
   - node_modules/node-pty/prebuilds/**
 # Готовые сборки node-pty подходят как есть, компилятор не нужен.
@@ -36,6 +35,8 @@ electronFuses:
   grantFileProtocolExtraPrivileges: false
 
 win:
+  files:
+    - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**'
   target:
     - target: nsis
       arch: [x64]
@@ -49,5 +50,22 @@ nsis:
   uninstallDisplayName: Isobath
   # Список серверов и пароли при обновлении и удалении остаются.
   deleteAppDataOnUninstall: false
+
+mac:
+  files:
+    - '!node_modules/node-pty/prebuilds/{win32-*,linux-*}/**'
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  icon: build/icon.png
+  category: public.app-category.developer-tools
+  # Платного сертификата Apple нет. Подпись «-» ничего не говорит об авторе, но без неё на Apple Silicon программа не запустится.
+  identity: '-'
+  # Усиленный режим требует подписи с сертификатом, иначе система не даст загрузить библиотеки Electron.
+  hardenedRuntime: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Isobath подключается по SSH к серверам из вашего списка, в том числе в локальной сети.
+dmg:
+  artifactName: Isobath-${version}-${arch}.${ext}
 
 publish: null

@@ -10,6 +10,7 @@ import { LoadWindow } from '../load/LoadWindow';
 import { TerminalWindow } from '../terminal/TerminalWindow';
 import { type Desk, deskOf, findDesk, frontOf } from './desks';
 import type { Place } from './Frame';
+import { TERMINAL_NAME } from '../lib/platform';
 import { type DeskWindow, type Placed, rectOf, type Size, WINDOWS } from './layout';
 import { playOpening, useFirstEntrance } from './opening';
 import { ServerPanel } from './ServerPanel';
@@ -45,7 +46,7 @@ export function ServerDesk({ server, onEdit, onLeave }: { server: ServerView; on
   );
 }
 
-const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: 'PowerShell', load: 'Нагрузка', disk: 'Карта диска' };
+const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: TERMINAL_NAME, load: 'Нагрузка', disk: 'Карта диска' };
 const ICONS = { explorer: FolderTree, terminal: Terminal, load: Activity, disk: LayoutDashboard };
 
 function Windows({ desk, server }: { desk: Desk; server: ServerView }) {

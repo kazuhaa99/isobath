@@ -1,6 +1,6 @@
 name: Release
 
-# Тег вида v0.1.0 собирает установщик и готовит черновик релиза. Публикует его человек.
+# Тег вида v0.1.0 собирает установщики для Windows и macOS и готовит черновик релиза. Публикует его человек.
 on:
   push:
     tags: ['v*']
@@ -33,3 +33,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Isobath $GITHUB_REF_NAME" --notes-file docs/release-notes.md release/Isobath-Setup-*.exe release/SHA256SUMS.txt
+
+  # Добавляет свои файлы в черновик, который создала сборка для Windows.
+  macos:
+    needs: windows
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:mac
+      - name: Подпись цела
+        run: for app in release/mac*/Isobath.app; do codesign --verify --deep --strict "$app"; done
+      - name: Файлы и общая контрольная сумма в черновик
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS.txt
+          shasum -a 256 Isobath-*.dmg >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" --clobber Isobath-*.dmg SHA256SUMS.txt
