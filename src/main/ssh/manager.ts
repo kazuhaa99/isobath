@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { ServerProgram, TerminalSize } from '../../shared/ipc';
 import type { CheckState, ServerDraft, ServerView } from '../../shared/servers';
+import type { FileBrowser } from '../files/browser';
+import type { TransferServer } from '../files/transfers';
 import { UserError } from '../ipc/router';
 import { fingerprintOf, type KnownHosts } from '../store/known-hosts';
 import type { SecretStore } from '../store/secrets';
@@ -13,6 +15,7 @@ import { ServerConnection } from './connection';
 interface Events {
   servers(list: ServerView[]): void;
   check(checkId: string, state: CheckState): void;
+  online(id: string): void;
 }
 
 const sameLogin = (a: ServerDraft, b: ServerDraft): boolean =>
@@ -83,8 +86,17 @@ export class ServerManager {
     this.changed();
   }
 
-  openShell(id: string, program: ServerProgram, size: TerminalSize): Promise<{ process: TerminalProcess; title: string }> {
-    return this.find(id).openShell(program, size);
+  openShell(id: string, program: ServerProgram, size: TerminalSize, folder: string | null): Promise<{ process: TerminalProcess; title: string }> {
+    return this.find(id).openShell(program, size, folder);
+  }
+
+  files(id: string): FileBrowser {
+    return this.find(id).files;
+  }
+
+  transferServer(id: string): TransferServer {
+    const { link, files } = this.find(id);
+    return { link, uid: () => files.uid() };
   }
 
   startCheck(checkId: string, draft: ServerDraft, replaceId: string | null): void {
@@ -135,6 +147,7 @@ export class ServerManager {
       lastSeen: this.store.lastSeen(server.id),
       onChange: () => this.changed(),
       onSeen: (seen) => void this.store.remember(server.id, seen),
+      onOnline: () => this.events.online(server.id),
     });
     this.connections.set(server.id, connection);
     this.changed();

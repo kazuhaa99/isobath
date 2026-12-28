@@ -3,14 +3,16 @@ import type { Client, ClientChannel } from 'ssh2';
 import type { ServerProgram, TerminalExit, TerminalSize } from '../../shared/ipc';
 import { UserError } from '../ipc/router';
 import type { TerminalProcess } from '../terminal/manager';
+import { shellIn } from './quote';
 
 const failed = (): UserError => new UserError({ code: 'shell-failed', message: 'Сервер не открыл терминал. Возможно, для этого пользователя он запрещён.' });
 
-export function openShell(client: Client, program: ServerProgram, size: TerminalSize): Promise<TerminalProcess> {
+export function openShell(client: Client, program: ServerProgram, size: TerminalSize, folder: string | null): Promise<TerminalProcess> {
   const pty = { term: 'xterm-256color', cols: size.cols, rows: size.rows, width: 0, height: 0 };
   return new Promise((resolve, reject) => {
     const opened = (error: Error | undefined, channel: ClientChannel): void => (error ? reject(failed()) : resolve(wrap(channel)));
     if (program === 'pwsh') client.exec('pwsh -NoLogo', { pty }, opened);
+    else if (folder) client.exec(shellIn(folder), { pty }, opened);
     else client.shell(pty, opened);
   });
 }

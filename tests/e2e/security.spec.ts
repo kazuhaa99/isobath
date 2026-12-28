@@ -11,6 +11,9 @@ test('у окна нет доступа к системе, только к пе�
     clipboard: ['readText', 'writeText'],
     servers: ['connect', 'disconnect', 'importCandidates', 'list', 'onChanged', 'pickKey', 'remove', 'secret', 'trustKey'],
     check: ['cancel', 'onChanged', 'save', 'secret', 'start', 'trust'],
+    files: ['list', 'more', 'onProgress', 'open', 'start', 'stop'],
+    upload: ['dropped', 'forget', 'pick', 'start'],
+    transfers: ['cancel', 'download', 'list', 'onChanged', 'retry', 'show'],
     terminal: ['ack', 'close', 'input', 'onData', 'onExit', 'openLocal', 'openServer', 'resize'],
   });
 });

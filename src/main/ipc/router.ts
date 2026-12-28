@@ -42,8 +42,13 @@ export function createRouter(ipc: Pick<IpcMain, 'handle' | 'on'>, isTrusted: Tru
       ipc.on(channel, (event, ...raw: unknown[]) => {
         if (!isTrusted(event)) return;
         const parsed = sendSchemas[channel].safeParse(raw);
-        if (parsed.success) fn(event.sender, ...(parsed.data as SendArgs<typeof channel>));
-        else console.error(`[ipc] ${channel}: неверные аргументы`);
+        if (!parsed.success) return console.error(`[ipc] ${channel}: неверные аргументы`);
+        try {
+          fn(event.sender, ...(parsed.data as SendArgs<typeof channel>));
+        } catch (error) {
+          /* Ответа окно не ждёт. Например, сервер уже убрали из списка. */
+          if (!(error instanceof UserError)) console.error(`[ipc] ${channel}: ${error instanceof Error ? error.name : 'ошибка'}`);
+        }
       });
     },
   };

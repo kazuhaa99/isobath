@@ -1,6 +1,8 @@
 import type { Client } from 'ssh2';
 import type { ServerProgram, TerminalSize } from '../../shared/ipc';
 import type { DiskParts, ServerFacts, ServerState, ServerStats, ServerView } from '../../shared/servers';
+import { FileBrowser } from '../files/browser';
+import { SftpLink } from '../files/sftp';
 import { UserError } from '../ipc/router';
 import { fingerprintOf, type KnownHosts } from '../store/known-hosts';
 import type { SecretStore } from '../store/secrets';
@@ -18,6 +20,7 @@ export interface ConnectionDeps {
   lastSeen: LastSeen;
   onChange(): void;
   onSeen(seen: LastSeen): void;
+  onOnline(): void;
 }
 
 /** Паузы между попытками, секунды. Последняя повторяется. */
@@ -31,6 +34,8 @@ const SAVE_EVERY = 60_000;
  * ввод нигде не копится, а новая оболочка начинается пустой.
  */
 export class ServerConnection {
+  readonly link = new SftpLink();
+  readonly files = new FileBrowser(this.link);
   private state: ServerState = { kind: 'idle' };
   private facts: ServerFacts | null = null;
   private stats: ServerStats | null;
@@ -80,9 +85,9 @@ export class ServerConnection {
     if (this.state.kind === 'key-changed') this.setState({ ...this.state, actual });
   }
 
-  async openShell(program: ServerProgram, size: TerminalSize): Promise<{ process: TerminalProcess; title: string }> {
+  async openShell(program: ServerProgram, size: TerminalSize, folder: string | null): Promise<{ process: TerminalProcess; title: string }> {
     if (!this.client) throw new UserError({ code: 'offline', message: 'Нет связи с сервером. Терминал откроется, когда она появится.' });
-    const process = await openShell(this.client, program, size);
+    const process = await openShell(this.client, program, size, folder);
     return { process, title: program === 'pwsh' ? 'PowerShell' : (this.facts?.shell ?? 'оболочка') };
   }
 
@@ -97,6 +102,7 @@ export class ServerConnection {
     this.run = null;
     this.client?.end();
     this.client = null;
+    this.link.detach();
     this.pending = null;
   }
 
@@ -121,6 +127,7 @@ export class ServerConnection {
 
   private online(client: Client, ms: number, run: AbortController): void {
     this.client = client;
+    this.link.attach(client);
     this.attempts = 0;
     this.dropped = false;
     /* Пароль сохраняем только после удачного входа, чтобы не запомнить опечатку. */
@@ -131,11 +138,13 @@ export class ServerConnection {
     client.once('close', () => {
       if (run.signal.aborted) return;
       this.client = null;
+      this.link.detach();
       this.saveSeen();
       this.dropped = true;
       this.offline('Связь потеряна.');
     });
     this.setState({ kind: 'online', ms });
+    this.deps.onOnline();
     void this.observe(client, run.signal);
   }
 

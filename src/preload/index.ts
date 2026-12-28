@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, type IpcRendererEvent, webUtils } from 'electron';
 import { Channel, type IsobathApi } from '../shared/ipc';
 
 /** Подписка на событие. Само событие Electron наружу не выдаём: через него виден ipcRenderer. */
@@ -38,9 +38,32 @@ const api: IsobathApi = {
     cancel: (checkId) => ipcRenderer.invoke(Channel.checkCancel, checkId),
     onChanged: (listener) => subscribe(Channel.checkChanged, listener),
   },
+  files: {
+    start: (serverId) => ipcRenderer.invoke(Channel.filesStart, serverId),
+    list: (serverId, requestId, path) => ipcRenderer.invoke(Channel.filesList, serverId, requestId, path),
+    stop: (serverId, requestId) => ipcRenderer.send(Channel.filesStop, serverId, requestId),
+    onProgress: (listener) => subscribe(Channel.filesProgress, listener),
+    open: (serverId, path, whole) => ipcRenderer.invoke(Channel.filesOpen, serverId, path, whole),
+    more: (serverId, path, from, encoding) => ipcRenderer.invoke(Channel.filesMore, serverId, path, from, encoding),
+  },
+  upload: {
+    pick: (serverId, folder) => ipcRenderer.invoke(Channel.uploadPick, serverId, folder),
+    /* Путь есть только у настоящего файла, который перетащил человек. Придумать его страница не может. */
+    dropped: (serverId, folder, files) => ipcRenderer.invoke(Channel.uploadDropped, serverId, folder, files.map((file) => webUtils.getPathForFile(file)).filter(Boolean)),
+    start: (planId, replace) => ipcRenderer.invoke(Channel.uploadStart, planId, replace),
+    forget: (planId) => ipcRenderer.send(Channel.uploadForget, planId),
+  },
+  transfers: {
+    list: () => ipcRenderer.invoke(Channel.transfersList),
+    download: (serverId, path) => ipcRenderer.invoke(Channel.transfersDownload, serverId, path),
+    cancel: (id) => ipcRenderer.send(Channel.transfersCancel, id),
+    retry: (id) => ipcRenderer.send(Channel.transfersRetry, id),
+    show: (id) => ipcRenderer.invoke(Channel.transfersShow, id),
+    onChanged: (listener) => subscribe(Channel.transfersChanged, listener),
+  },
   terminal: {
     openLocal: (id, size) => ipcRenderer.invoke(Channel.terminalOpenLocal, id, size),
-    openServer: (id, serverId, program, size) => ipcRenderer.invoke(Channel.terminalOpenServer, id, serverId, program, size),
+    openServer: (id, serverId, program, size, folder) => ipcRenderer.invoke(Channel.terminalOpenServer, id, serverId, program, size, folder),
     input: (id, data) => ipcRenderer.send(Channel.terminalInput, id, data),
     resize: (id, size) => ipcRenderer.send(Channel.terminalResize, id, size),
     ack: (id, chars) => ipcRenderer.send(Channel.terminalAck, id, chars),

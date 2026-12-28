@@ -4,11 +4,12 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import type { OpenedShell, Result, ServerProgram, TerminalSize } from '../../../shared/ipc';
+import { parseFolder } from './folder';
 import { cleanPaste, needsConfirm } from './paste';
 import { terminalTheme } from './theme';
 
 /** Где выполняются команды этого терминала. */
-export type Place = { kind: 'local' } | { kind: 'server'; serverId: string; program: ServerProgram };
+export type Place = { kind: 'local' } | { kind: 'server'; serverId: string; program: ServerProgram; /** С какой папки начать. */ folder: string | null };
 
 export type SessionStatus =
   /** Ждёт связи с сервером. */
@@ -32,6 +33,8 @@ interface Snapshot {
   pendingPaste: string | null;
   searchOpen: boolean;
   search: SearchResult;
+  /** Оболочка сообщает, в какой она папке. */
+  tellsFolder: boolean;
 }
 
 const INPUT_CHUNK = 100_000;
@@ -70,12 +73,18 @@ export class TerminalSession {
   private readonly host = document.createElement('div');
   private readonly observer = new ResizeObserver(() => this.scheduleFit());
   private readonly listeners = new Set<() => void>();
-  private snapshot: Snapshot = { status: { kind: 'opening' }, pendingPaste: null, searchOpen: false, search: { current: 0, total: 0 } };
+  private snapshot: Snapshot = { status: { kind: 'opening' }, pendingPaste: null, searchOpen: false, search: { current: 0, total: 0 }, tellsFolder: false };
   private id = '';
   private unsubscribe: (() => void)[] = [];
   private frame = 0;
   private unacked = 0;
   private started = false;
+  private shellFolder: { host: string; path: string } | null = null;
+  /** Текст, который ждёт приглашения оболочки. */
+  private pendingInsert: string | null = null;
+  private printed = false;
+  /** Человек сменил папку в этом терминале. */
+  onFolder: ((path: string) => void) | null = null;
 
   constructor(readonly place: Place) {
     this.host.className = 'term-host';
@@ -87,6 +96,10 @@ export class TerminalSession {
     this.term.onBinary((data) => this.send(data));
     this.term.onResize(({ cols, rows }) => { if (this.running) window.isobath.terminal.resize(this.id, { cols, rows }); });
     this.term.attachCustomKeyEventHandler((event) => this.onKey(event));
+    this.term.parser.registerOscHandler(7, (data) => {
+      this.folderReported(data);
+      return true;
+    });
     this.searcher.onDidChangeResults(({ resultIndex, resultCount }) => this.update({ search: { current: resultIndex + 1, total: resultCount } }));
     /* Любая вставка идёт через нашу проверку, в том числе из меню и средств ввода. */
     this.host.addEventListener('paste', (event) => {
@@ -182,6 +195,23 @@ export class TerminalSession {
     this.update({ pendingPaste: null });
   }
 
+  /** Программа на весь экран, например vim: подставлять туда текст нельзя. */
+  get busyScreen(): boolean {
+    return this.term.buffer.active.type === 'alternate';
+  }
+
+  /** Набирает команду, но не запускает её. Enter нажимает человек. */
+  insert(command: string): void {
+    const text = command.replace(/\p{Cc}/gu, '');
+    if (this.running && this.printed) this.send(text);
+    else {
+      this.pendingInsert = text;
+      /* Необычное приглашение можем не узнать, поэтому долго не ждём. */
+      setTimeout(() => this.flushInsert(true), 2500);
+    }
+    this.term.focus();
+  }
+
   openSearch(): void {
     this.update({ searchOpen: true });
   }
@@ -209,9 +239,12 @@ export class TerminalSession {
 
   private async start(): Promise<void> {
     this.unsubscribe.forEach((off) => off());
+    if (this.snapshot.tellsFolder) this.update({ tellsFolder: false });
     const id = crypto.randomUUID();
     this.id = id;
     this.unacked = 0;
+    this.shellFolder = null;
+    this.printed = false;
     let ended = false;
     this.unsubscribe = [
       window.isobath.terminal.onData((from, data) => { if (from === id) this.print(id, data); }),
@@ -260,17 +293,43 @@ export class TerminalSession {
   private open(id: string, size: TerminalSize): Promise<Result<OpenedShell>> {
     const { place } = this;
     if (place.kind === 'local') return window.isobath.terminal.openLocal(id, size);
-    return window.isobath.terminal.openServer(id, place.serverId, place.program, size);
+    return window.isobath.terminal.openServer(id, place.serverId, place.program, size, place.folder);
   }
 
   private print(id: string, data: string): void {
     this.term.write(data, () => {
       if (this.id !== id) return;
+      this.printed = true;
+      this.flushInsert();
       this.unacked += data.length;
       if (this.unacked < ACK_STEP) return;
       window.isobath.terminal.ack(id, this.unacked);
       this.unacked = 0;
     });
+  }
+
+  /** Подставляем, когда оболочка напечатала приглашение: раньше текст смешался бы с приветствием. */
+  private flushInsert(force = false): void {
+    if (this.pendingInsert === null || !this.running) return;
+    const { active } = this.term.buffer;
+    const line = active.getLine(active.baseY + active.cursorY)?.translateToString(true, 0, active.cursorX) ?? '';
+    if (!force && !/[$#%>❯]\s*$/.test(line)) return;
+    this.send(this.pendingInsert);
+    this.pendingInsert = null;
+  }
+
+  /**
+   * Первая папка новой оболочки – не команда человека, поэтому за ней не идём.
+   * Другое имя сервера значит, что внутри терминала зашли ещё куда-то: там свои папки.
+   */
+  private folderReported(data: string): void {
+    const next = parseFolder(data);
+    if (!next) return;
+    const before = this.shellFolder;
+    if (before && before.host !== next.host) return;
+    this.shellFolder = next;
+    if (!this.snapshot.tellsFolder) this.update({ tellsFolder: true });
+    if (before && before.path !== next.path) this.onFolder?.(next.path);
   }
 
   private send(data: string): void {

@@ -36,6 +36,8 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
   border-radius: var(--r-ctl); color: var(--ink-2); transition: background-color var(--fast), transform var(--fast) var(--ease);
 }
 .icon-btn:active { transform: scale(.96); }
+.icon-btn[aria-pressed="true"] { background: var(--action-soft); color: var(--action); }
+.icon-btn:disabled { opacity: .4; pointer-events: none; }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
 
 .acts { display: flex; gap: 8px; }
@@ -51,6 +53,7 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
   border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink);
   box-shadow: var(--shadow-menu);
 }
+.menu.at { position-area: none; margin: 0; }
 .menu:popover-open { display: grid; animation: rise var(--fast) var(--ease); }
 .menu button { height: 32px; min-width: 200px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 5px; }
 .menu button:hover, .menu button:focus-visible { background: var(--hover); }

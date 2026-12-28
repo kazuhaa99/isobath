@@ -1,3 +1,4 @@
+import type { FilesStart, Folder, OpenedFile, TextEncoding, TextPart, TransferView, UploadPlan } from './files';
 import type { CheckState, ImportCandidate, ServerDraft, ServerView } from './servers';
 
 /** Все каналы между окном и основным процессом. Других нет. */
@@ -23,6 +24,25 @@ export const Channel = {
   checkCancel: 'check:cancel',
   checkChanged: 'check:changed',
 
+  filesStart: 'files:start',
+  filesList: 'files:list',
+  filesStop: 'files:stop',
+  filesProgress: 'files:progress',
+  filesOpen: 'files:open',
+  filesMore: 'files:more',
+
+  uploadPick: 'upload:pick',
+  uploadDropped: 'upload:dropped',
+  uploadStart: 'upload:start',
+  uploadForget: 'upload:forget',
+
+  transfersList: 'transfers:list',
+  transfersDownload: 'transfers:download',
+  transfersCancel: 'transfers:cancel',
+  transfersRetry: 'transfers:retry',
+  transfersShow: 'transfers:show',
+  transfersChanged: 'transfers:changed',
+
   terminalOpenLocal: 'terminal:open-local',
   terminalOpenServer: 'terminal:open-server',
   terminalInput: 'terminal:input',
@@ -35,7 +55,7 @@ export const Channel = {
 
 export type Channel = (typeof Channel)[keyof typeof Channel];
 
-export type ErrorCode = 'bad-args' | 'not-allowed' | 'not-found' | 'shell-missing' | 'shell-failed' | 'offline' | 'unknown';
+export type ErrorCode = 'bad-args' | 'not-allowed' | 'not-found' | 'shell-missing' | 'shell-failed' | 'offline' | 'no-access' | 'unknown';
 
 export interface Failure {
   code: ErrorCode;
@@ -101,10 +121,39 @@ export interface IsobathApi {
     cancel(checkId: string): Promise<Result<void>>;
     onChanged(listener: (checkId: string, state: CheckState) => void): () => void;
   };
+  files: {
+    start(serverId: string): Promise<Result<FilesStart>>;
+    /** Одна папка, без вложенных. Номер запроса нужен, чтобы видеть ход и остановить чтение. */
+    list(serverId: string, requestId: string, path: string): Promise<Result<Folder>>;
+    stop(serverId: string, requestId: string): void;
+    onProgress(listener: (requestId: string, count: number) => void): () => void;
+    open(serverId: string, path: string, whole: boolean): Promise<Result<OpenedFile>>;
+    more(serverId: string, path: string, from: number, encoding: TextEncoding): Promise<Result<TextPart>>;
+  };
+  upload: {
+    /** Окно выбора файлов. Пусто, если человек передумал. */
+    pick(serverId: string, folder: string): Promise<Result<UploadPlan | null>>;
+    /** Путь к файлу узнаёт мост: странице он не виден. */
+    dropped(serverId: string, folder: string, files: File[]): Promise<Result<UploadPlan>>;
+    /** Начинает загрузку по плану, который человек видел и подтвердил. */
+    start(planId: string, replace: boolean): Promise<Result<void>>;
+    forget(planId: string): void;
+  };
+  transfers: {
+    list(): Promise<Result<TransferView[]>>;
+    download(serverId: string, path: string): Promise<Result<string>>;
+    /** Останавливает передачу, а законченную убирает из списка. */
+    cancel(id: string): void;
+    retry(id: string): void;
+    /** Показывает скачанный файл в папке. */
+    show(id: string): Promise<Result<void>>;
+    onChanged(listener: (list: TransferView[]) => void): () => void;
+  };
   terminal: {
     /** Номер сеанса придумывает окно, поэтому первый вывод не может его обогнать. */
     openLocal(id: string, size: TerminalSize): Promise<Result<OpenedShell>>;
-    openServer(id: string, serverId: string, program: ServerProgram, size: TerminalSize): Promise<Result<OpenedShell>>;
+    /** folder – в какой папке начать. Пусто – где решит сервер. */
+    openServer(id: string, serverId: string, program: ServerProgram, size: TerminalSize, folder: string | null): Promise<Result<OpenedShell>>;
     input(id: string, data: string): void;
     resize(id: string, size: TerminalSize): void;
     /** Сколько символов уже нарисовано: по этому числу вывод притормаживается. */

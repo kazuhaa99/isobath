@@ -4,7 +4,10 @@ set -eu
 site=/var/www/shop
 mkdir -p "$site/config/nginx/conf.d" "$site/public/img" "$site/Фото товаров/Зима 2026" "$site/пустая"
 printf 'services:\n  web:\n    image: shop-web:4.12\n' > "$site/docker-compose.yml"
-printf 'APP_ENV=production\nDB_PASSWORD=vydumannyy-parol\n' > "$site/.env"
+printf '# Настройки магазина\nAPP_ENV=production\nDB_PASSWORD=vydumannyy-parol\n# OLD_KEY=staryy-parol\n' > "$site/.env"
+printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nvydumannyy-klyuch\n-----END OPENSSH PRIVATE KEY-----\n' > "$site/config/deploy.pem"
+printf '\317\360\350\342\345\362\n' > "$site/config/windows.txt"
+printf 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAPElEQVR42u3OQQ0AIAgAQIqYzD5WsglBTEAGf7DddgEu1s5WQkhISEhISEhISGhY6NzXipCQkJCQ0GeoAKvWzsh3twD5AAAAAElFTkSuQmCC' | base64 -d > "$site/public/img/fon.png"
 printf 'server {\n    listen 80;\n}\n' > "$site/config/nginx/conf.d/shop.conf"
 printf 'Не удаляйте\n' > "$site/won't delete.txt"
 printf 'x' > "$site/Прайс «Зима» 2026.xlsx"

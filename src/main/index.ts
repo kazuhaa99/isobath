@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { release, userInfo } from 'node:os';
 import { join } from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, protocol, safeStorage, session, type WebContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, powerMonitor, protocol, safeStorage, session, shell, type WebContents } from 'electron';
 import { Channel, type AppInfo } from '../shared/ipc';
+import { TransferManager } from './files/transfers';
 import { createRouter, UserError } from './ipc/router';
 import { serveApp } from './protocol';
 import { APP_ORIGIN, APP_SCHEME, createSenderCheck, denyPermissions, lockNavigation, originOf, secureWebPreferences } from './security';
@@ -87,12 +88,12 @@ function ownerOf(contents: WebContents): TerminalOwner {
 
 /** В тестах PowerShell не читает профиль и не пишет команды в историю пользователя. */
 function localShell(): ShellCommand | null {
-  const shell = findLocalShell(process.platform, process.env);
-  if (!shell || !testing || process.platform !== 'win32') return shell;
-  return { ...shell, args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'Set-PSReadLineOption -HistorySaveStyle SaveNothing'] };
+  const found = findLocalShell(process.platform, process.env);
+  if (!found || !testing || process.platform !== 'win32') return found;
+  return { ...found, args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'Set-PSReadLineOption -HistorySaveStyle SaveNothing'] };
 }
 
-function registerIpc(servers: ServerManager, secrets: SecretStore): void {
+function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: TransferManager): void {
   const router = createRouter(ipcMain, createSenderCheck(allowedOrigin));
 
   router.handle(Channel.appInfo, (): AppInfo => {
@@ -103,7 +104,10 @@ function registerIpc(servers: ServerManager, secrets: SecretStore): void {
   router.handle(Channel.clipboardWrite, (_sender, text) => clipboard.writeText(text));
 
   router.handle(Channel.serversList, () => servers.list());
-  router.handle(Channel.serversRemove, (_sender, id) => servers.remove(id));
+  router.handle(Channel.serversRemove, (_sender, id) => {
+    transfers.forgetServer(id);
+    return servers.remove(id);
+  });
   router.handle(Channel.serversConnect, (_sender, id) => servers.connect(id));
   router.handle(Channel.serversDisconnect, (_sender, id) => servers.disconnect(id));
   router.handle(Channel.serversSecret, (_sender, id, secret, remember) => servers.provideSecret(id, secret, remember));
@@ -124,20 +128,42 @@ function registerIpc(servers: ServerManager, secrets: SecretStore): void {
   router.handle(Channel.checkSave, (_sender, checkId) => servers.saveCheck(checkId));
   router.handle(Channel.checkCancel, (_sender, checkId) => servers.cancelCheck(checkId));
 
-  router.handle(Channel.terminalOpenServer, async (sender, id, serverId, program, size) => {
+  router.handle(Channel.filesStart, (_sender, serverId) => servers.files(serverId).start());
+  router.handle(Channel.filesList, (sender, serverId, requestId, path) =>
+    servers.files(serverId).list(requestId, path, (count) => { if (!sender.isDestroyed()) sender.send(Channel.filesProgress, requestId, count); }));
+  router.on(Channel.filesStop, (_sender, serverId, requestId) => servers.files(serverId).stop(requestId));
+  router.handle(Channel.filesOpen, (_sender, serverId, path, whole) => servers.files(serverId).open(path, whole));
+  router.handle(Channel.filesMore, (_sender, serverId, path, from, encoding) => servers.files(serverId).more(path, from, encoding));
+
+  router.handle(Channel.uploadPick, async (_sender, serverId, folder) => {
+    const options = { title: 'Что загрузить на сервер', buttonLabel: 'Выбрать', properties: ['openFile', 'multiSelections'] } satisfies Electron.OpenDialogOptions;
+    const { filePaths } = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+    return filePaths.length ? transfers.plan(serverId, folder, filePaths) : null;
+  });
+  router.handle(Channel.uploadDropped, (_sender, serverId, folder, paths) => transfers.plan(serverId, folder, paths));
+  router.handle(Channel.uploadStart, (_sender, planId, replace) => transfers.upload(planId, replace));
+  router.on(Channel.uploadForget, (_sender, planId) => transfers.dropPlan(planId));
+
+  router.handle(Channel.transfersList, () => transfers.list());
+  router.handle(Channel.transfersDownload, (_sender, serverId, path) => transfers.download(serverId, path));
+  router.on(Channel.transfersCancel, (_sender, id) => transfers.cancel(id));
+  router.on(Channel.transfersRetry, (_sender, id) => transfers.retry(id));
+  router.handle(Channel.transfersShow, (_sender, id) => shell.showItemInFolder(transfers.saved(id)));
+
+  router.handle(Channel.terminalOpenServer, async (sender, id, serverId, program, size, folder) => {
     terminals.reserve(id);
-    const { process, title } = await servers.openShell(serverId, program, size);
+    const { process, title } = await servers.openShell(serverId, program, size, folder);
     terminals.open(ownerOf(sender), id, () => process);
     return { title };
   });
   router.handle(Channel.terminalOpenLocal, (sender, id, size) => {
-    const shell = localShell();
-    if (!shell) {
+    const local = localShell();
+    if (!local) {
       throw new UserError({ code: 'shell-missing', message: 'PowerShell не найден на этом компьютере. Установите его и повторите.' });
     }
-    terminals.open(ownerOf(sender), id, () => startLocalShell(shell, size, app.getPath('home'), shellEnv(process.env, app.getVersion())));
+    terminals.open(ownerOf(sender), id, () => startLocalShell(local, size, app.getPath('home'), shellEnv(process.env, app.getVersion())));
     const build = process.platform === 'win32' ? Number(release().split('.')[2]) : NaN;
-    return Number.isInteger(build) ? { title: shell.title, windowsBuild: build } : { title: shell.title };
+    return Number.isInteger(build) ? { title: local.title, windowsBuild: build } : { title: local.title };
   });
   router.on(Channel.terminalInput, (sender, id, data) => terminals.input(sender.id, id, data));
   router.on(Channel.terminalResize, (sender, id, size) => terminals.resize(sender.id, id, size));
@@ -177,11 +203,20 @@ if (!app.requestSingleInstanceLock()) {
     const servers = new ServerManager(store, knownHosts, secrets, {
       servers: (list) => toWindow(Channel.serversChanged, list),
       check: (checkId, state) => toWindow(Channel.checkChanged, checkId, state),
+      online: (id) => transfers.online(id),
     });
-    app.on('before-quit', () => servers.dispose());
+    const transfers: TransferManager = new TransferManager({
+      server: (id) => servers.transferServer(id),
+      downloads: () => (testing ? join(sshHome, 'Downloads') : app.getPath('downloads')),
+      changed: (list) => toWindow(Channel.transfersChanged, list),
+    });
+    app.on('before-quit', () => {
+      transfers.dispose();
+      servers.dispose();
+    });
     powerMonitor.on('resume', () => servers.resume());
 
-    registerIpc(servers, secrets);
+    registerIpc(servers, secrets, transfers);
     servers.connectAll();
     createWindow();
   });

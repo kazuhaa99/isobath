@@ -10,6 +10,8 @@ const size = z.strictObject({
 });
 /** Отпечаток SHA256 в base64 без хвостовых знаков «=». */
 const fingerprint = z.string().regex(/^[A-Za-z0-9+/]{43}$/);
+/** Полный путь на сервере. Внутри бывают любые знаки, кроме нулевого. */
+const remotePath = z.string().min(1).max(4096).regex(/^\/[^\0]*$/);
 const secret = z.string().min(1).max(4096);
 /** Без управляющих символов: эти строки показываются на экране и уходят на сервер. */
 const line = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}]*$/u);
@@ -47,11 +49,28 @@ export const invokeSchemas = {
   [Channel.checkSave]: z.tuple([id]),
   [Channel.checkCancel]: z.tuple([id]),
 
+  [Channel.filesStart]: z.tuple([id]),
+  [Channel.filesList]: z.tuple([id, id, remotePath]),
+  [Channel.filesOpen]: z.tuple([id, remotePath, z.boolean()]),
+  [Channel.filesMore]: z.tuple([id, remotePath, z.int().min(1), z.enum(['utf-8', 'utf-16le', 'windows-1251'])]),
+
+  [Channel.uploadPick]: z.tuple([id, remotePath]),
+  [Channel.uploadDropped]: z.tuple([id, remotePath, z.array(z.string().min(1).max(32_767)).min(1).max(1000)]),
+  [Channel.uploadStart]: z.tuple([id, z.boolean()]),
+
+  [Channel.transfersList]: z.tuple([]),
+  [Channel.transfersDownload]: z.tuple([id, remotePath]),
+  [Channel.transfersShow]: z.tuple([id]),
+
   [Channel.terminalOpenLocal]: z.tuple([id, size]),
-  [Channel.terminalOpenServer]: z.tuple([id, id, z.enum(['shell', 'pwsh']), size]),
+  [Channel.terminalOpenServer]: z.tuple([id, id, z.enum(['shell', 'pwsh']), size, remotePath.nullable()]),
 } as const;
 
 export const sendSchemas = {
+  [Channel.filesStop]: z.tuple([id, id]),
+  [Channel.uploadForget]: z.tuple([id]),
+  [Channel.transfersCancel]: z.tuple([id]),
+  [Channel.transfersRetry]: z.tuple([id]),
   [Channel.terminalInput]: z.tuple([id, z.string().min(1).max(MAX_INPUT)]),
   [Channel.terminalResize]: z.tuple([id, size]),
   [Channel.terminalAck]: z.tuple([id, z.int().min(1).max(50_000_000)]),

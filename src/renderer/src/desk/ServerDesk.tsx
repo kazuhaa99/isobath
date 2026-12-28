@@ -1,21 +1,18 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FolderTree, Maximize2, Minimize2, Minus, Terminal } from 'lucide-react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ServerView } from '../../../shared/servers';
 import { Countdown } from '../components/Countdown';
 import { SeaMap } from '../components/SeaMap';
+import { ExplorerWindow } from '../explorer/ExplorerWindow';
 import { TerminalWindow } from '../terminal/TerminalWindow';
-import { type DeskTab, deskOf } from './desks';
+import { type Desk, type DeskWindow, deskOf, findDesk } from './desks';
 import { playOpening, useFirstEntrance } from './opening';
 import { ServerPanel } from './ServerPanel';
 
-const LABELS: Record<Exclude<DeskTab, 'shell'>, string> = { pwsh: 'PowerShell на сервере', local: 'Этот компьютер' };
-
 export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () => void }) {
-  const desk = deskOf(server.id);
-  const [tab, setTab] = useState<DeskTab>('shell');
-  const [pwshOpen, setPwshOpen] = useState(() => desk.has('pwsh'));
   const place = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLElement>(null);
-  const { state, facts } = server;
+  const { state } = server;
 
   /* До playOpening: раскрытие из списка должно остаться. */
   useFirstEntrance(place, server.id);
@@ -30,65 +27,145 @@ export function ServerDesk({ server, onEdit }: { server: ServerView; onEdit: () 
     if (sea) playOpening(sea);
   }, []);
 
-  /* Окно терминала появляется с первой связью и остаётся, даже если она пропадёт: в нём история вывода. */
-  const ready = state.kind === 'online' || desk.has('shell');
-  const tabs = ready
-    ? (['shell', ...(pwshOpen ? (['pwsh'] as const) : []), 'local'] as const).map((key) => ({ key, label: key === 'shell' ? server.name : LABELS[key], session: desk.session(key) }))
-    : [];
-  const needsPerson = state.kind !== 'online' && !(keyChanged && aside) && !(ready && (state.kind === 'offline' || state.kind === 'connecting'));
+  /* Окна появляются с первой связью и остаются, даже если она пропадёт: в них прочитанное и история вывода. */
+  const desk = state.kind === 'online' ? deskOf(server.id) : (findDesk(server.id) ?? null);
+  const needsPerson = state.kind !== 'online' && !(keyChanged && aside) && !(desk && (state.kind === 'offline' || state.kind === 'connecting'));
+  const panel = <ServerPanel server={server} onEdit={onEdit} onClose={() => setAside(true)} />;
 
   return (
     <div className="place" ref={place}>
       <main className="desk" ref={area}>
         <SeaMap seed={server.fingerprint ?? server.id} />
-        {ready && (
-          <TerminalWindow
-            tabs={tabs}
-            active={tab}
-            onSelect={(key) => setTab(key as DeskTab)}
-            serverName={server.name}
-            offer={
-              facts?.pwsh && !pwshOpen && tab === 'shell' ? (
-                <button type="button" onClick={() => { setPwshOpen(true); setTab('pwsh'); }}>
-                  Открыть PowerShell
-                </button>
-              ) : null
-            }
-          />
-        )}
-        {needsPerson && (ready ? <div className="over"><ServerPanel server={server} onEdit={onEdit} onClose={() => setAside(true)} /></div> : <ServerPanel server={server} onEdit={onEdit} onClose={() => setAside(true)} />)}
+        {desk && <Windows desk={desk} server={server} />}
+        {needsPerson && (desk ? <div className="over">{panel}</div> : panel)}
       </main>
-      <Dock server={server} onCompare={keyChanged && aside ? () => setAside(false) : null} />
+      <Dock server={server} desk={desk} onCompare={keyChanged && aside ? () => setAside(false) : null} />
     </div>
   );
 }
 
-function Dock({ server, onCompare }: { server: ServerView; onCompare: (() => void) | null }) {
+const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: 'PowerShell' };
+
+function Windows({ desk, server }: { desk: Desk; server: ServerView }) {
+  const { tabs, active, shown, large, front } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
+  const session = tabs.find(({ key }) => key === active)?.session;
+  const tellsFolder = useSyncExternalStore(session?.subscribe ?? desk.subscribe, () => session?.getSnapshot().tellsFolder ?? false);
+  const { facts, name, state } = server;
+  const onDesk = (window: DeskWindow): boolean => shown[window] && (large === null || large === window);
+  const both = onDesk('explorer') && onDesk('terminal');
+
+  const controls = (window: DeskWindow): ReactNode => {
+    const wide = large === window;
+    return (
+      <>
+        <button type="button" className="icon-btn" title="Свернуть" aria-label={`Свернуть: ${NAMES[window]}`} onClick={() => desk.hide(window)}>
+          <Minus className="i" aria-hidden="true" />
+        </button>
+        {(both || wide) && (
+          <button type="button" className="icon-btn" title={wide ? 'Вернуть размер' : 'Во весь стол'} aria-label={`${wide ? 'Вернуть размер' : 'Во весь стол'}: ${NAMES[window]}`} onClick={() => desk.resize(window)}>
+            {wide ? <Minimize2 className="i" aria-hidden="true" /> : <Maximize2 className="i" aria-hidden="true" />}
+          </button>
+        )}
+      </>
+    );
+  };
+  const look = (window: DeskWindow): string => (front === window || !both ? ' active' : '');
+
+  return (
+    <>
+      {onDesk('explorer') && (
+        <ExplorerWindow
+          explorer={desk.explorer}
+          serverName={name}
+          online={state.kind === 'online'}
+          shell={facts?.shell ?? null}
+          tellsFolder={tellsFolder}
+          className={look('explorer')}
+          controls={controls('explorer')}
+          onTerminal={(folder) => desk.openTerminalAt(folder)}
+          onSuggest={(command) => desk.suggest(command)}
+          onFocus={() => desk.focus('explorer')}
+        />
+      )}
+      {onDesk('terminal') && (
+        <TerminalWindow
+          tabs={tabs.map(({ key, kind, label, session: own }) => ({
+            key,
+            label: label ?? (kind === 'pwsh' ? 'PowerShell на сервере' : kind === 'local' ? 'Этот компьютер' : name),
+            session: own,
+            title: own.place.kind === 'server' ? (own.place.folder ?? undefined) : undefined,
+            onClose: kind === 'folder' ? () => desk.closeTab(key) : undefined,
+          }))}
+          active={active}
+          onSelect={(key) => desk.select(key)}
+          serverName={name}
+          className={look('terminal')}
+          controls={controls('terminal')}
+          onFocus={() => desk.focus('terminal')}
+          offer={
+            facts?.pwsh && active === 'shell' && !tabs.some(({ key }) => key === 'pwsh') ? (
+              <button type="button" onClick={() => desk.openPwsh()}>
+                Открыть PowerShell
+              </button>
+            ) : null
+          }
+        />
+      )}
+    </>
+  );
+}
+
+function Dock({ server, desk, onCompare }: { server: ServerView; desk: Desk | null; onCompare: (() => void) | null }) {
   const { state } = server;
   const lost = (state.kind === 'offline' && state.dropped) || state.kind === 'key-changed';
   return (
     <footer className={`dock${lost ? ' lost' : ''}`}>
-      <span className="thumb">
-        <SeaMap seed={server.fingerprint ?? server.id} small className="" />
-      </span>
-      <div>
-        <strong>{server.name}</strong>
-        <span className="state num" role="status">
-          <i className={`st${state.kind === 'online' ? '' : lost ? ' lost' : ' off'}`} />
-          {describe(server)}
+      <div className="who">
+        <span className="thumb">
+          <SeaMap seed={server.fingerprint ?? server.id} small className="" />
         </span>
+        <div>
+          <strong className="ellipsis">{server.name}</strong>
+          <span className="state num" role="status">
+            <i className={`st${state.kind === 'online' ? '' : lost ? ' lost' : ' off'}`} />
+            {describe(server)}
+          </span>
+        </div>
       </div>
-      {state.kind === 'offline' && (
-        <button type="button" className="btn small" disabled={state.nextAttemptAt === null} onClick={() => void window.isobath.servers.connect(server.id)}>
-          Подключиться сейчас
-        </button>
-      )}
-      {onCompare && (
-        <button type="button" className="btn small" onClick={onCompare}>
-          Сравнить ключи
-        </button>
-      )}
+      {desk && <Berths desk={desk} />}
+      <div className="end">
+        {state.kind === 'offline' && (
+          <button type="button" className="btn small" disabled={state.nextAttemptAt === null} onClick={() => void window.isobath.servers.connect(server.id)}>
+            Подключиться сейчас
+          </button>
+        )}
+        {onCompare && (
+          <button type="button" className="btn small" onClick={onCompare}>
+            Сравнить ключи
+          </button>
+        )}
+      </div>
     </footer>
+  );
+}
+
+const ICONS = { explorer: FolderTree, terminal: Terminal };
+
+/** Место каждого окна на нижней панели. Черта показывает, что окно стоит на столе. */
+function Berths({ desk }: { desk: Desk }) {
+  const { shown, front } = useSyncExternalStore(desk.subscribe, desk.getSnapshot);
+  return (
+    <div className="berths" role="group" aria-label="Окна">
+      {(['explorer', 'terminal'] as const).map((window) => {
+        const Icon = ICONS[window];
+        return (
+          <button key={window} type="button" className={`berth${shown[window] && front === window ? ' front' : ''}`} aria-pressed={shown[window]} onClick={() => desk.press(window)}>
+            <Icon className="i" aria-hidden="true" />
+            {NAMES[window]}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

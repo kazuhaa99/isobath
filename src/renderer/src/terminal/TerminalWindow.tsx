@@ -1,4 +1,4 @@
-import { Monitor, RotateCw, Search, Server, Terminal as TerminalIcon, TriangleAlert, Unplug } from 'lucide-react';
+import { Monitor, RotateCw, Search, Server, Terminal as TerminalIcon, TriangleAlert, Unplug, X } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { PasteDialog } from './PasteDialog';
 import { SearchBar } from './SearchBar';
@@ -8,6 +8,9 @@ export interface TerminalTab {
   key: string;
   label: string;
   session: TerminalSession;
+  title?: string | undefined;
+  /** Вкладку можно закрыть. */
+  onClose?: (() => void) | undefined;
 }
 
 interface Props {
@@ -18,28 +21,40 @@ interface Props {
   serverName?: string;
   /** Дополнительное действие в полосе «где выполняются команды». */
   offer?: ReactNode;
+  /** Кнопки окна. */
+  controls?: ReactNode;
+  className?: string;
+  onFocus?: () => void;
 }
 
-export function TerminalWindow({ tabs, active, onSelect, serverName = '', offer }: Props) {
+export function TerminalWindow({ tabs, active, onSelect, serverName = '', offer, controls, className = '', onFocus }: Props) {
   const tab = tabs.find(({ key }) => key === active) ?? tabs[0];
   if (!tab) return null;
   return (
-    <section className="win term active" aria-label="PowerShell">
+    <section className={`win term${className}`} aria-label="PowerShell" onPointerDownCapture={onFocus} onFocusCapture={onFocus}>
       <div className="bar">
         <TerminalIcon className="i" aria-hidden="true" />
         <span className="name">PowerShell</span>
         <div className="tts" role="tablist" aria-label="Терминалы">
-          {tabs.map(({ key, label, session }) => (
-            <button key={key} type="button" role="tab" className={`tt ${session.place.kind === 'local' ? 'loc' : 'srv'}`} aria-selected={key === tab.key} onClick={() => onSelect(key)}>
-              {session.place.kind === 'local' ? <Monitor className="i" aria-hidden="true" /> : <Server className="i" aria-hidden="true" />}
-              {label}
-            </button>
+          {tabs.map(({ key, label, session, title, onClose }) => (
+            <div key={key} role="presentation" className={`tt ${session.place.kind === 'local' ? 'loc' : 'srv'}`} aria-selected={key === tab.key}>
+              <button type="button" role="tab" aria-selected={key === tab.key} title={title} onClick={() => onSelect(key)}>
+                {session.place.kind === 'local' ? <Monitor className="i" aria-hidden="true" /> : <Server className="i" aria-hidden="true" />}
+                <span className="ellipsis">{label}</span>
+              </button>
+              {onClose && (
+                <button type="button" className="x" title="Закрыть терминал" aria-label={`Закрыть терминал ${label}`} onClick={onClose}>
+                  <X className="i" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           ))}
         </div>
         <span className="grow" />
         <button type="button" className="icon-btn" title="Найти, Ctrl+Shift+F" aria-label="Найти в терминале" onClick={() => tab.session.openSearch()}>
           <Search className="i" aria-hidden="true" />
         </button>
+        {controls}
       </div>
       <TerminalBody key={tab.key} session={tab.session} serverName={serverName} offer={offer} />
     </section>

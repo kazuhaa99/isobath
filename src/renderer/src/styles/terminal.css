@@ -1,17 +1,22 @@
 .term { background: var(--term); border-color: var(--term-edge); color: var(--term-ink); }
 .term .bar { height: 40px; align-items: flex-end; padding-top: 4px; color: var(--term-dim); }
 .term .bar > .i { margin-bottom: 8px; }
-.term.active .bar .name { margin: 0 8px 6px 0; color: var(--on-fill); }
+.term .bar .name { margin: 0 8px 6px 0; }
+.term.active .bar .name { color: var(--on-fill); }
 .term .icon-btn { color: var(--term-dim); }
 .term .icon-btn:hover { background: var(--fill-hover); color: var(--on-fill); }
 .term .bar .icon-btn { margin-bottom: 2px; }
 .term :focus-visible { outline-color: var(--term-focus); }
 
-.tt { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 8px 8px 0 0; font-weight: 500; }
+.tt { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 14px; min-width: 0; border-radius: 8px 8px 0 0; font-weight: 500; }
 .tt:hover { color: var(--on-fill); }
 .tt.loc[aria-selected="true"] { background: var(--place-local); color: var(--on-fill); }
 .tt.srv[aria-selected="true"] { background: var(--place-server); color: var(--on-fill); }
-.tts { display: flex; gap: 2px; }
+.tts { display: flex; gap: 2px; min-width: 0; }
+.tt > [role="tab"] { min-width: 0; max-width: 200px; height: 100%; display: flex; align-items: center; gap: 8px; }
+.tt .x { flex: none; width: 20px; height: 20px; margin-inline-end: -6px; display: grid; place-items: center; border-radius: 4px; }
+.tt .x:hover { background: var(--fill-hover-strong); }
+.tt .x .i { width: 14px; height: 14px; }
 
 /* Где выполняется команда: видно всегда, даже когда вкладка одна. */
 .where { flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 12px; color: var(--on-fill); }

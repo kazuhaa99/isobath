@@ -83,7 +83,7 @@ function LocalDesk({ session }: { session: TerminalSession }) {
   return (
     <main className="desk" ref={desk}>
       <SeaMap seed="этот компьютер" />
-      <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session }]} active="local" onSelect={() => undefined} />
+      <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session }]} className=" active" active="local" onSelect={() => undefined} />
     </main>
   );
 }

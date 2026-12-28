@@ -26,6 +26,17 @@
   --fill-hover: rgba(255, 255, 255, .08);
   --fill-hover-strong: rgba(255, 255, 255, .12);
 
+  --action-ink: #143F94;
+  --folder: #D5E1E9;
+  --track: #D5E1F7;
+  --line-number: #6A7B89;
+
+  /* Подсветка кода */
+  --t-key: #174CB5;
+  --t-str: #0B6767;
+  --t-com: #5F7080;
+  --t-num: #A34707;
+
   --term: #0E1B27;
   --term-raised: #16293A;
   --term-line: rgba(138, 160, 177, .24);
@@ -52,6 +63,7 @@
   --r-win: 10px;
   --r-ctl: 6px;
 
+  --shadow-back: 0 2px 6px rgba(18, 48, 72, .10);
   --shadow-win: 0 2px 4px rgba(18, 48, 72, .10), 0 14px 36px rgba(18, 48, 72, .20);
   --shadow-ctl: 0 1px 2px rgba(18, 48, 72, .2);
   --shadow-menu: 0 12px 32px rgba(18, 48, 72, .22);
