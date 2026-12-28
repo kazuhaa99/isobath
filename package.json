@@ -1,7 +1,7 @@
 {
   "name": "isobath",
   "productName": "Isobath",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Настольное приложение, в котором SSH-сервер выглядит как рабочий стол",
@@ -34,10 +34,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "dist": "electron-vite build && electron-builder --win",
-    "dist:mac": "electron-vite build && electron-builder --mac"
+    "dist": "electron-vite build && electron-builder --win --publish never",
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
     "ssh2": "^2.0.0",
     "zod": "^4.6.7"

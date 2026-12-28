@@ -1,7 +1,9 @@
 import { Monitor, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { AppearanceMenu } from './components/AppearanceMenu';
 import { Brand } from './components/Brand';
 import { SeaMap } from './components/SeaMap';
+import { UpdateButton } from './components/UpdateButton';
 import { closeDesk, forgetLayout } from './desk/desks';
 import { openFrom, useFirstEntrance } from './desk/opening';
 import { ServerDesk } from './desk/ServerDesk';
@@ -58,6 +60,9 @@ export function App() {
             </div>
           ))}
         </div>
+        <span className="grow" />
+        <UpdateButton />
+        <AppearanceMenu />
       </header>
 
       {place.kind === 'servers' && (
@@ -86,7 +91,7 @@ function LocalDesk({ session }: { session: TerminalSession }) {
   useFirstEntrance(desk, 'local');
   return (
     <main className="desk" ref={desk}>
-      <SeaMap seed="этот компьютер" />
+      <SeaMap seed="этот компьютер" live />
       <TerminalWindow tabs={[{ key: 'local', label: 'Этот компьютер', session }]} active="local" onSelect={() => undefined} />
     </main>
   );

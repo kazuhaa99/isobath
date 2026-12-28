@@ -4,6 +4,7 @@ import { parseSshConfig } from '../../src/main/ssh/config';
 import { softwareName } from '../../src/main/ssh/connect';
 import { describeError } from '../../src/main/ssh/problem';
 import { quote, viaSh } from '../../src/main/ssh/quote';
+import { parseGpus } from '../../src/main/ssh/gpu';
 import { parseDiskParts, parseFacts, parseStats } from '../../src/main/ssh/remote';
 import { serverDraft } from '../../src/shared/schema';
 
@@ -39,6 +40,23 @@ describe('ответы сервера', () => {
 
   it('без части данных отвечает «неизвестно», а не ноль', () => {
     expect(parseStats('', null, 1).stats).toEqual({ at: 1, cpu: null, memory: null, disk: null });
+  });
+
+  it('читает видеокарты NVIDIA и AMD', () => {
+    const lspci = '03:00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Navi 31 [Radeon RX 7900 XTX] (rev c8)';
+    expect(parseGpus(`nvidia, NVIDIA GeForce RTX 4090, 37, 2048, 24576, 61\namd|${lspci}|5|1073741824|25753026560|44000\n`)).toEqual([
+      { name: 'GeForce RTX 4090', load: 0.37, memory: { used: 2 * 1024 ** 3, total: 24 * 1024 ** 3 }, heat: 61 },
+      { name: 'Radeon RX 7900 XTX', load: 0.05, memory: { used: 1024 ** 3, total: 25753026560 }, heat: 44 },
+    ]);
+  });
+
+  it('видеокарта без данных – «неизвестно», а сообщение об ошибке – не видеокарта', () => {
+    expect(parseGpus('nvidia, Tesla\u001b T4, [N/A], [N/A], [N/A], [N/A]\namd||||| \n')).toEqual([
+      { name: 'Tesla T4', load: null, memory: null, heat: null },
+      { name: 'AMD', load: null, memory: null, heat: null },
+    ]);
+    expect(parseGpus('nvidia, NVIDIA-SMI has failed because it could not communicate with the NVIDIA driver.\n')).toEqual([]);
+    expect(parseGpus('')).toEqual([]);
   });
 
   it('складывает папки по видам и не верит неполным', () => {

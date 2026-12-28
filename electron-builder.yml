@@ -12,6 +12,9 @@ files:
   # Из зависимостей берём только то, что нужно для работы.
   - '!**/*.{map,pdb,md,ts,cc,gyp}'
   - '!node_modules/node-pty/{deps,src,third_party,scripts,typings,build}/**'
+  # Списка files внутри win и mac быть не должно: с ним этот перестаёт действовать, и в пакет попадает весь проект.
+  # ${os} здесь win или mac: из готовых сборок node-pty берём win32 и darwin нужной архитектуры.
+  - '!node_modules/node-pty/prebuilds/!(${os}32-${arch}|darwin-${arch})/**'
   - '!node_modules/node-pty/prebuilds/*/winpty*'
   - '!node_modules/{cpu-features,nan,buildcheck,node-addon-api}/**'
   - '!node_modules/**/*.test.js'
@@ -35,8 +38,6 @@ electronFuses:
   grantFileProtocolExtraPrivileges: false
 
 win:
-  files:
-    - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**'
   target:
     - target: nsis
       arch: [x64]
@@ -52,8 +53,6 @@ nsis:
   deleteAppDataOnUninstall: false
 
 mac:
-  files:
-    - '!node_modules/node-pty/prebuilds/{win32-*,linux-*}/**'
   target:
     - target: dmg
       arch: [arm64, x64]
@@ -68,4 +67,8 @@ mac:
 dmg:
   artifactName: Isobath-${version}-${arch}.${ext}
 
-publish: null
+# Отсюда приложение для Windows узнаёт о новых версиях. Сама сборка ничего не публикует: в package.json стоит --publish never.
+publish:
+  provider: github
+  owner: kazuhaa99
+  repo: isobath

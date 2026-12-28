@@ -21,12 +21,14 @@ Work in progress: all five planned stages are done, first release is being prepa
 - [x] Desktop: movable windows remembered per server, load charts, a disk map that explains what is safe to clean
 - [x] Windows installer, no admin rights needed
 - [x] macOS build for Apple Silicon and Intel
+- [x] NVIDIA and AMD GPUs in the server list
+- [x] Dark theme, animated background, updates
 
 Jump hosts (`ProxyJump`) and one-time codes are not supported yet.
 
 ## Running
 
-Node.js 22.12 or newer is required. There is no installer yet.
+Node.js 22.12 or newer is required. Installers are on the [releases page](https://github.com/kazuhaa99/isobath/releases).
 
 ```powershell
 git clone https://github.com/kazuhaa99/isobath.git
@@ -37,7 +39,7 @@ npm run dev
 
 ## What it does on your servers
 
-On launch Isobath connects to every server in the list. On each one it reads the load every three seconds (`/proc/stat`, `/proc/meminfo`, `df`) and, on connecting but at most once every six hours, measures folder sizes with `du` at the lowest priority. These commands are read-only, and the app never runs `sudo`.
+On launch Isobath connects to every server in the list. On each one it reads the load every three seconds (`/proc/stat`, `/proc/meminfo`, `df`) and, on connecting but at most once every six hours, measures folder sizes with `du` at the lowest priority. If the server has GPUs, they are read every five seconds: NVIDIA with `nvidia-smi`, AMD from `/sys/class/drm`. These commands are read-only, and the app never runs `sudo`.
 
 While the load window is open it also reads the process list from `/proc`. The disk map runs `du -x` at the lowest priority: on its own only the first time, then on request. Stopping it also stops `du` on the server. Clean-up commands are only typed into the terminal, you run them.
 
@@ -50,6 +52,7 @@ Files are read over SFTP, one folder at a time and only when you open it. Upload
 - Only the path to your private key is stored. Passwords and passphrases are encrypted by the system (Electron safeStorage), or not saved at all if it can't do that.
 - The window is sandboxed, with no Node.js and no network access, and every request it makes is validated.
 - After a dropped connection a new shell opens; earlier commands are not repeated.
+- On launch and every six hours the app asks GitHub whether a new version is out and sends nothing about you or your servers. Windows installs updates by itself; on a Mac the app offers a download, because macOS only lets Apple-signed apps update themselves.
 - No telemetry. Passwords, keys and terminal output are never logged.
 
 ## Development

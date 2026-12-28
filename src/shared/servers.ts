@@ -37,6 +37,16 @@ export interface ServerStats {
   disk: { used: number; total: number; free: number } | null;
 }
 
+export interface Gpu {
+  name: string;
+  /** Доля от 0 до 1. Здесь и ниже пусто – карта этого не сообщает. */
+  load: number | null;
+  /** Своя память карты, байты. */
+  memory: { used: number; total: number } | null;
+  /** Градусы Цельсия. */
+  heat: number | null;
+}
+
 /** Размеры папок по видам, байты. Папки без доступа сюда не входят. */
 export interface DiskParts {
   at: number;
@@ -64,6 +74,8 @@ export interface ServerView extends ServerDraft {
   facts: ServerFacts | null;
   stats: ServerStats | null;
   parts: DiskParts | null;
+  /** Видеокарты NVIDIA и AMD. Пусто, если их нет или ответа ещё не было. */
+  gpus: Gpu[];
 }
 
 export interface ImportCandidate {

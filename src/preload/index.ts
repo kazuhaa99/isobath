@@ -15,6 +15,15 @@ const api: IsobathApi = {
   app: {
     info: () => ipcRenderer.invoke(Channel.appInfo),
   },
+  appearance: {
+    get: () => ipcRenderer.invoke(Channel.appearanceGet),
+    set: (value) => ipcRenderer.invoke(Channel.appearanceSet, value),
+  },
+  update: {
+    state: () => ipcRenderer.invoke(Channel.updateState),
+    apply: () => ipcRenderer.invoke(Channel.updateApply),
+    onChanged: (listener) => subscribe(Channel.updateChanged, listener),
+  },
   clipboard: {
     readText: () => ipcRenderer.invoke(Channel.clipboardRead),
     writeText: (text) => ipcRenderer.invoke(Channel.clipboardWrite, text),

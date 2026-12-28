@@ -26,11 +26,17 @@ export const serverDraft = z.strictObject({
   keyPath: line(1024).min(1).nullable(),
 }).refine((draft) => draft.auth !== 'key' || draft.keyPath !== null);
 
+export const appearance = z.strictObject({ theme: z.enum(['system', 'light', 'dark']), animated: z.boolean() });
+
 /** Больше этого за один раз не вставить: защита от случайной вставки огромного файла. */
 export const MAX_INPUT = 1_000_000;
 
 export const invokeSchemas = {
   [Channel.appInfo]: z.tuple([]),
+  [Channel.appearanceGet]: z.tuple([]),
+  [Channel.appearanceSet]: z.tuple([appearance]),
+  [Channel.updateState]: z.tuple([]),
+  [Channel.updateApply]: z.tuple([]),
   [Channel.clipboardRead]: z.tuple([]),
   [Channel.clipboardWrite]: z.tuple([z.string().max(10_000_000)]),
 

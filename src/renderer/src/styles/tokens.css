@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light dark;
   --bg: #EEF2F5;
   --desk: #C6D4DD;
   --surface: #FFFFFF;
@@ -13,6 +14,8 @@
   --action: #1D5BD6;
   --action-hover: #174CB5;
   --action-soft: #E6EEFB;
+  /* Тот же цвет, когда им пишут, а не заливают. */
+  --action-text: #1D5BD6;
   --warn: #A34707;
   --warn-soft: #FAEFE4;
   --warn-line: #E3C3A6;
@@ -22,6 +25,8 @@
 
   /* Текст и наведение на залитом фоне: кнопка действия, шаги, терминал */
   --on-fill: #FFFFFF;
+  /* Текст на светлых заливках карты диска, они светлые в обеих темах */
+  --on-light: #12212E;
   --on-fill-2: rgba(255, 255, 255, .82);
   --fill-hover: rgba(255, 255, 255, .08);
   --fill-hover-strong: rgba(255, 255, 255, .12);
@@ -29,6 +34,18 @@
   --action-ink: #143F94;
   --folder: #D5E1E9;
   --track: #D5E1F7;
+  --scroll: rgba(23, 64, 95, .3);
+
+  /* Карта глубин от отмели к глубине */
+  --sea-1: #DDE7ED;
+  --sea-2: #D2DEE6;
+  --sea-3: #C6D4DD;
+  --sea-4: #BCCCD7;
+  --sea-5: #B1C3D0;
+  --sea-6: #A6B9C8;
+  --sea-line: rgba(23, 64, 95, .2);
+  --sea-line-small: rgba(23, 64, 95, .14);
+  --sea-number: rgba(23, 64, 95, .55);
   --line-number: #5F7080;
 
   /* Подсветка кода */
@@ -81,4 +98,66 @@
   --enter: 200ms;
   --slow: 240ms;
   --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* Тёмная тема меняет только цвета. Терминал тёмный всегда, поэтому его цвета общие. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1A2834;
+    --desk: #142331;
+    --surface: #1F2F3C;
+    --surface-2: #263846;
+    --ink: #E3ECF2;
+    --ink-2: #B4C4D0;
+    --ink-3: #9AADBC;
+    --line: rgba(190, 215, 232, .13);
+    --line-strong: rgba(190, 215, 232, .27);
+    --hover: rgba(160, 200, 230, .08);
+    --pressed: rgba(160, 200, 230, .14);
+    --action: #2F6CDD;
+    --action-hover: #2760CB;
+    --action-soft: #213C5C;
+    --action-text: #8CBCF5;
+    --warn: #F0AE6E;
+    --warn-soft: #3A2C20;
+    --warn-line: #6B4D30;
+    --line-win: rgba(170, 200, 220, .22);
+    --veil: rgba(20, 35, 49, .74);
+    --backdrop: rgba(4, 9, 14, .6);
+
+    --action-ink: #C2DBFA;
+    --folder: #2F5270;
+    --track: #2B4568;
+    --scroll: rgba(160, 200, 230, .3);
+    --line-number: #90A3B2;
+
+    --t-key: #8CBCF5;
+    --t-str: #7FCFC5;
+    --t-com: #90A3B2;
+    --t-num: #F0AE6E;
+
+    --term-edge: #2B3D4C;
+
+    --c-system: #3F7AA5;
+    --c-rest: #718494;
+    --c-free: #344756;
+
+    --sea-1: #213748;
+    --sea-2: #1B2D3C;
+    --sea-3: #142331;
+    --sea-4: #111E2B;
+    --sea-5: #0E1925;
+    --sea-6: #0B141E;
+    --sea-line: rgba(140, 188, 245, .2);
+    --sea-line-small: rgba(140, 188, 245, .2);
+    --sea-number: rgba(160, 200, 235, .5);
+
+    --hatch: repeating-linear-gradient(135deg, #2A3C4A 0 6px, #223240 6px 12px);
+
+    --shadow-back: 0 2px 6px rgba(0, 0, 0, .3);
+    --shadow-win: 0 2px 4px rgba(0, 0, 0, .3), 0 14px 36px rgba(0, 0, 0, .45);
+    --shadow-ctl: 0 1px 2px rgba(0, 0, 0, .4);
+    --shadow-menu: 0 12px 32px rgba(0, 0, 0, .5);
+    --shadow-dialog: 0 24px 64px rgba(0, 0, 0, .6);
+  }
 }

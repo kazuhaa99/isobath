@@ -12,6 +12,8 @@
 .brand svg { width: 18px; height: 18px; border-radius: 5px; }
 .tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; padding-inline-start: 8px; overflow: auto hidden; scrollbar-width: none; }
 .tabs > * { flex: none; }
+.look { flex: none; align-self: center; margin-inline: 4px 8px; }
+.update { flex: none; padding-inline: 12px 4px; display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
 .tab {
   height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
   border-radius: 8px 8px 0 0; color: var(--ink-2); font-weight: 500;

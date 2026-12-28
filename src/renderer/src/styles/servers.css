@@ -45,10 +45,16 @@ h1 { font-size: 28px; line-height: 36px; font-weight: 500; letter-spacing: -.01e
 .seg i:first-child { border-start-start-radius: 5px; border-end-start-radius: 5px; }
 .seg i:last-child { border-start-end-radius: 5px; border-end-end-radius: 5px; }
 
+/* Видеокарты – своей строкой и только там, где они есть. */
+.gpus { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 20px; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.gpus b { font-weight: 500; color: var(--ink); }
+.srow > .srv-grid:has(.gpus) { row-gap: 8px; padding-block: 14px; }
+.srow.old .gpus, .srow.old .gpus b { color: var(--ink-3); }
+
 /* Узкое окно, например половина экрана 1920: полоса диска уходит на вторую строку. */
 @media (max-width: 1180px) {
   .srv-grid { grid-template-columns: 88px minmax(0, 1fr) minmax(190px, .8fr) 84px 72px; row-gap: 8px; }
-  .srv-grid > :last-child { grid-column: 2 / -1; }
+  .srv-grid > .space, .srv-grid > .legend { grid-column: 2 / -1; }
   .srow > .srv-grid { padding-block: 14px; }
   .srow .thumb { grid-row: span 2; }
 }
@@ -89,9 +95,9 @@ h1 { font-size: 28px; line-height: 36px; font-weight: 500; letter-spacing: -.01e
 .step:not(:last-child)::before { content: ""; position: absolute; left: 11.5px; top: 28px; bottom: 4px; width: 1px; background: var(--line-strong); }
 .dot { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--bg); font-size: 12px; font-weight: 500; color: var(--ink-3); }
 .dot .i { width: 14px; height: 14px; stroke-width: 2.2; }
-.step.now .dot { border-color: var(--action); color: var(--action); }
+.step.now .dot { border-color: var(--action); color: var(--action-text); }
 .step.done .dot { background: var(--c-system); border-color: var(--c-system); color: var(--on-fill); }
-.step.bad .dot { background: var(--warn); border-color: var(--warn); color: var(--on-fill); }
+.step.bad .dot { background: var(--warn); border-color: var(--warn); color: var(--surface); }
 .step h2 { font-size: 15px; }
 .step.wait h2 { color: var(--ink-3); font-weight: 500; }
 .step > div > * { animation: rise var(--base) var(--ease); }

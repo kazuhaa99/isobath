@@ -1,7 +1,7 @@
 import type { Client } from 'ssh2';
 import type { ServerProgram, TerminalSize } from '../../shared/ipc';
 import type { DiskScan, ProcessLoad, ScanStep } from '../../shared/disk';
-import type { DiskParts, ServerFacts, ServerState, ServerStats, ServerView } from '../../shared/servers';
+import type { DiskParts, Gpu, ServerFacts, ServerState, ServerStats, ServerView } from '../../shared/servers';
 import { FileBrowser } from '../files/browser';
 import { SftpLink } from '../files/sftp';
 import { UserError } from '../ipc/router';
@@ -14,6 +14,7 @@ import { openClient } from './connect';
 import { DiskScanner } from './disk';
 import { watchProcesses } from './processes';
 import { ConnectError, type Problem } from './problem';
+import { watchGpus } from './gpu';
 import { measureDisk, readFacts, watchStats } from './remote';
 import { openShell } from './shell';
 
@@ -48,6 +49,7 @@ export class ServerConnection {
   private state: ServerState = { kind: 'idle' };
   private facts: ServerFacts | null = null;
   private stats: ServerStats | null;
+  private gpus: Gpu[];
   private parts: DiskParts | null;
   private client: Client | null = null;
   private run: AbortController | null = null;
@@ -60,6 +62,7 @@ export class ServerConnection {
 
   constructor(public server: StoredServer, private readonly deps: ConnectionDeps) {
     this.stats = deps.lastSeen.stats;
+    this.gpus = deps.lastSeen.gpus;
     this.parts = deps.lastSeen.parts;
     this.disk = new DiskScanner(this.link, deps.lastScan, { step: (step) => deps.onScan(step), done: (scan) => deps.onScanned(scan) });
   }
@@ -67,7 +70,7 @@ export class ServerConnection {
   view(): ServerView {
     const { id, draft } = this.server;
     const key = this.deps.knownHosts.get(draft.host, draft.port);
-    return { id, ...draft, fingerprint: key && fingerprintOf(key), state: this.state, facts: this.facts, stats: this.stats, parts: this.parts };
+    return { id, ...draft, fingerprint: key && fingerprintOf(key), state: this.state, facts: this.facts, stats: this.stats, parts: this.parts, gpus: this.gpus };
   }
 
   /** Подключиться сейчас: по просьбе человека или при запуске. */
@@ -174,6 +177,11 @@ export class ServerConnection {
         if (Date.now() - this.savedAt > SAVE_EVERY) this.saveSeen();
         this.deps.onChange();
       });
+      watchGpus(client, (gpus) => {
+        if (signal.aborted) return;
+        this.gpus = gpus;
+        this.deps.onChange();
+      });
       const facts = await readFacts(client);
       if (signal.aborted) return;
       this.facts = facts;
@@ -216,7 +224,7 @@ export class ServerConnection {
   private saveSeen(): void {
     if (!this.stats && !this.parts) return;
     this.savedAt = Date.now();
-    this.deps.onSeen({ stats: this.stats, parts: this.parts });
+    this.deps.onSeen({ stats: this.stats, parts: this.parts, gpus: this.gpus });
   }
 
   private setState(state: ServerState): void {

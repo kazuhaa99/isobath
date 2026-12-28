@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { DiskScan } from '../../shared/disk';
 import { serverDraft } from '../../shared/schema';
-import type { DiskParts, ServerDraft, ServerStats } from '../../shared/servers';
+import type { DiskParts, Gpu, ServerDraft, ServerStats } from '../../shared/servers';
 import { JsonFile } from './json-file';
 
 const bytes = z.number().nonnegative();
@@ -13,6 +13,8 @@ const lastSeen = z.object({
     disk: z.object({ used: bytes, total: bytes, free: bytes }).nullable(),
   }).nullable(),
   parts: z.object({ at: z.number(), parts: z.partialRecord(z.enum(['system', 'docker', 'data', 'logs', 'home']), bytes) }).nullable(),
+  /* В файлах прежних версий этого поля нет. */
+  gpus: z.array(z.object({ name: z.string(), load: z.number().nullable(), memory: z.object({ used: bytes, total: bytes }).nullable(), heat: z.number().nullable() })).default([]),
 });
 const scan = z.object({
   id: z.uuid(),
@@ -35,6 +37,7 @@ export interface StoredServer {
 export interface LastSeen {
   stats: ServerStats | null;
   parts: DiskParts | null;
+  gpus: Gpu[];
 }
 
 /** Список серверов и последние показатели, чтобы было что показать без связи. */
@@ -74,7 +77,7 @@ export class ServerStore {
   }
 
   lastSeen(id: string): LastSeen {
-    return this.seen[id] ?? { stats: null, parts: null };
+    return this.seen[id] ?? { stats: null, parts: null, gpus: [] };
   }
 
   lastScan(id: string): DiskScan | null {

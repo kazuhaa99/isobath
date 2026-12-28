@@ -14,7 +14,7 @@
 .disk-line select.input { width: auto; max-width: 180px; height: 28px; padding: 0 8px; }
 .whole, .trail b { font-weight: 600; }
 .trail { min-width: 0; overflow: hidden; }
-.trail button { padding: 2px 4px; border-radius: 4px; color: var(--action); }
+.trail button { padding: 2px 4px; border-radius: 4px; color: var(--action-text); }
 .trail button:hover { background: var(--action-soft); }
 .trail i { margin: 0 4px; font-style: normal; color: var(--ink-3); }
 
@@ -40,7 +40,8 @@ button.tile:hover .fill { filter: brightness(1.06); }
 .c-logs .fill { background: var(--c-logs); }
 .c-home .fill { background: var(--c-home-deep); }
 .pending .fill { background: var(--hatch); }
-.c-data, .c-logs, .tile.pending { color: var(--ink); }
+.c-data, .c-logs { color: var(--on-light); }
+.tile.pending { color: var(--ink); }
 .tile[aria-pressed="true"] { z-index: 2; }
 .tile[aria-pressed="true"] .fill { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--surface); }
 .tile:focus-visible { z-index: 3; outline: none; }

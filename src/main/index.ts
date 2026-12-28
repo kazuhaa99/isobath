@@ -3,6 +3,7 @@ import { release, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell, type WebContents } from 'electron';
 import { Channel, type AppInfo } from '../shared/ipc';
+import { AppearanceStore, followTheme, windowColors } from './appearance';
 import { TransferManager } from './files/transfers';
 import { createRouter, UserError } from './ipc/router';
 import { serveApp } from './protocol';
@@ -17,6 +18,7 @@ import { ServerStore } from './store/servers';
 import { TerminalManager, type TerminalOwner } from './terminal/manager';
 import { startLocalShell } from './terminal/pty';
 import { findLocalShell, shellEnv, type ShellCommand } from './terminal/shell';
+import { RELEASE_PAGE, type Updates, watchUpdates } from './update';
 
 /* Эти переменные работают только при разработке. В собранном приложении они не читаются. */
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
@@ -26,6 +28,7 @@ const allowedOrigin = devUrl ? originOf(devUrl) : APP_ORIGIN;
 const terminals = new TerminalManager();
 let mainWindow: BrowserWindow | null = null;
 let transfers: TransferManager | null = null;
+let updates: Updates | null = null;
 
 /* Тесты не видят настоящий ~/.ssh и не могут подключиться дальше этого компьютера. */
 const sshHome = testing ? join(app.getPath('userData'), 'home') : app.getPath('home');
@@ -46,9 +49,8 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     title: 'Isobath',
-    backgroundColor: '#C6D4DD',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#EEF2F5', symbolColor: '#12212E', height: 39 },
+    ...windowColors(),
     /* тесты не должны выскакивать поверх работы */
     ...(testing ? { x: -20_000, y: 0, skipTaskbar: true, focusable: true } : {}),
     webPreferences: {
@@ -59,6 +61,7 @@ function createWindow(): void {
     },
   });
   mainWindow = window;
+  followTheme(window);
   window.setMenuBarVisibility(false);
   window.once('ready-to-show', () => (testing ? window.showInactive() : window.show()));
 
@@ -167,12 +170,21 @@ function localShell(): ShellCommand | null {
   return { ...found, args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'Set-PSReadLineOption -HistorySaveStyle SaveNothing'] };
 }
 
-function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: TransferManager): void {
+function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: TransferManager, look: AppearanceStore): void {
   const router = createRouter(ipcMain, createSenderCheck(allowedOrigin));
 
   router.handle(Channel.appInfo, (): AppInfo => {
     const { platform } = process;
     return { version: app.getVersion(), canRemember: secrets.canRemember, platform: platform === 'win32' || platform === 'darwin' || platform === 'linux' ? platform : 'other' };
+  });
+  router.handle(Channel.appearanceGet, () => look.value);
+  router.handle(Channel.appearanceSet, (_sender, value) => look.set(value));
+  router.handle(Channel.updateState, () => updates?.state ?? null);
+  router.handle(Channel.updateApply, async () => {
+    if (updates?.state?.kind === 'available') return shell.openExternal(RELEASE_PAGE);
+    /* Установщик закрыл бы приложение посреди передачи. */
+    if (transfers.unfinished) throw new UserError({ code: 'not-allowed', message: 'Дождитесь конца передачи файлов.' });
+    updates?.install();
   });
   router.handle(Channel.clipboardRead, () => clipboard.readText());
   router.handle(Channel.clipboardWrite, (_sender, text) => clipboard.writeText(text));
@@ -271,7 +283,8 @@ if (!app.requestSingleInstanceLock()) {
     const store = new ServerStore(file('servers.json'), file('last-seen.json'), file('disk-maps.json'));
     const knownHosts = new KnownHosts(file('known-hosts.json'));
     const secrets = new SecretStore(file('secrets.json'), safeStorage);
-    await Promise.all([store.load(), knownHosts.load(), secrets.load()]);
+    const look = new AppearanceStore(file('appearance.json'));
+    await Promise.all([store.load(), knownHosts.load(), secrets.load(), look.load()]);
 
     const toWindow = (channel: string, ...args: unknown[]): void => {
       if (mainWindow && !mainWindow.webContents.isDestroyed()) mainWindow.webContents.send(channel, ...args);
@@ -297,9 +310,10 @@ if (!app.requestSingleInstanceLock()) {
     });
     powerMonitor.on('resume', () => servers.resume());
 
-    registerIpc(servers, secrets, moves);
+    registerIpc(servers, secrets, moves, look);
     setMenu();
     servers.connectAll();
     createWindow();
+    if (app.isPackaged) updates = watchUpdates((state) => toWindow(Channel.updateChanged, state));
   });
 }

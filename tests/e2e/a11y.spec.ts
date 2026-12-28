@@ -39,6 +39,22 @@ test('список и добавление сервера доступны', asy
   expect(await problems(page)).toEqual([]);
 });
 
+test('тёмная тема доступна, а живой фон останавливается по просьбе', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('tab', { name: 'Этот компьютер' }).click();
+  const seas = page.locator('canvas.sea');
+  await expect(seas).toHaveCount(2);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await expect(seas).toHaveCount(1);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+  await expect(seas).toHaveCount(2);
+  await page.getByRole('button', { name: 'Оформление' }).click();
+  await page.getByRole('button', { name: 'Живой фон' }).click();
+  await expect(seas).toHaveCount(1);
+  expect(await problems(page)).toEqual([]);
+});
+
 test('стол, проводник, карта и нагрузка доступны, в том числе без связи', async ({ running, page, server, keyPath, data }) => {
   test.slow();
   await running.addByKey(server, keyPath);

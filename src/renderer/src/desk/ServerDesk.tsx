@@ -37,7 +37,7 @@ export function ServerDesk({ server, onEdit, onLeave }: { server: ServerView; on
   return (
     <div className="place" ref={place}>
       <main className={`desk${desk ? ' free' : ''}`} ref={area}>
-        <SeaMap seed={server.fingerprint ?? server.id} />
+        <SeaMap seed={server.fingerprint ?? server.id} live />
         {desk && <Windows desk={desk} server={server} />}
         {needsPerson && (desk ? <div className="over">{panel}</div> : panel)}
       </main>

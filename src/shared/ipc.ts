@@ -5,6 +5,11 @@ import type { CheckState, ImportCandidate, ServerDraft, ServerView } from './ser
 /** Все каналы между окном и основным процессом. Других нет. */
 export const Channel = {
   appInfo: 'app:info',
+  appearanceGet: 'appearance:get',
+  appearanceSet: 'appearance:set',
+  updateState: 'update:state',
+  updateApply: 'update:apply',
+  updateChanged: 'update:changed',
   clipboardRead: 'clipboard:read',
   clipboardWrite: 'clipboard:write',
 
@@ -82,6 +87,18 @@ export interface AppInfo {
   canRemember: boolean;
 }
 
+/** ready – скачана и ждёт перезапуска, available – вышла, скачать её должен человек. */
+export interface UpdateState {
+  kind: 'ready' | 'available';
+  version: string;
+}
+
+export interface Appearance {
+  theme: 'system' | 'light' | 'dark';
+  /** Карта глубин на столе колышется. */
+  animated: boolean;
+}
+
 export interface TerminalSize {
   cols: number;
   rows: number;
@@ -105,6 +122,16 @@ export interface TerminalExit {
 export interface IsobathApi {
   app: {
     info(): Promise<Result<AppInfo>>;
+  };
+  appearance: {
+    get(): Promise<Result<Appearance>>;
+    set(value: Appearance): Promise<Result<void>>;
+  };
+  update: {
+    state(): Promise<Result<UpdateState | null>>;
+    /** Ставит скачанную версию или открывает страницу выпуска. */
+    apply(): Promise<Result<void>>;
+    onChanged(listener: (state: UpdateState) => void): () => void;
   };
   clipboard: {
     readText(): Promise<Result<string>>;
