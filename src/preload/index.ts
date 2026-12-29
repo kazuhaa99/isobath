@@ -58,6 +58,19 @@ const api: IsobathApi = {
     raise: (serverId, password) => ipcRenderer.invoke(Channel.filesRaise, serverId, password),
     lower: (serverId) => ipcRenderer.invoke(Channel.filesLower, serverId),
   },
+  containers: {
+    watch: (serverId, on) => ipcRenderer.send(Channel.containersWatch, serverId, on),
+    onView: (listener) => subscribe(Channel.containersView, listener),
+    raise: (serverId, password) => ipcRenderer.invoke(Channel.containersRaise, serverId, password),
+    lower: (serverId) => ipcRenderer.invoke(Channel.containersLower, serverId),
+    act: (serverId, id, action) => ipcRenderer.invoke(Channel.containersAct, serverId, id, action),
+    logs: (serverId, id) => ipcRenderer.invoke(Channel.containersLogs, serverId, id),
+  },
+  git: {
+    list: (serverId) => ipcRenderer.invoke(Channel.gitList, serverId),
+    details: (serverId, path) => ipcRenderer.invoke(Channel.gitDetails, serverId, path),
+    sync: (serverId, path, what) => ipcRenderer.invoke(Channel.gitSync, serverId, path, what),
+  },
   disk: {
     info: (serverId) => ipcRenderer.invoke(Channel.diskInfo, serverId),
     start: (serverId, mount) => ipcRenderer.invoke(Channel.diskStart, serverId, mount),

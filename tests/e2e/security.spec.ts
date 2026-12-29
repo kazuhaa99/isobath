@@ -14,6 +14,8 @@ test('у окна нет доступа к системе, только к пе�
     servers: ['connect', 'disconnect', 'importCandidates', 'list', 'onChanged', 'pickKey', 'remove', 'secret', 'trustKey'],
     check: ['cancel', 'onChanged', 'save', 'secret', 'start', 'trust'],
     files: ['list', 'lower', 'more', 'onProgress', 'open', 'owner', 'raise', 'start', 'stop'],
+    containers: ['act', 'logs', 'lower', 'onView', 'raise', 'watch'],
+    git: ['details', 'list', 'sync'],
     disk: ['info', 'onStep', 'start', 'stop'],
     load: ['onProcesses', 'watch'],
     upload: ['dropped', 'forget', 'pick', 'start'],

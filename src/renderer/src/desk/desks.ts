@@ -126,10 +126,12 @@ export class Desk {
     this.arrange({ large: large === window ? null : window, order: raise(order, window) });
   }
 
-  /** «Разложить окна»: все на столе и на исходных местах. */
+  /** «Разложить окна»: четыре основных на исходных местах, а контейнеры и Git, если открыты, сворачиваются в кнопки. */
   tidy(): void {
     this.update({ arranged: this.snapshot.arranged + 1 });
-    this.arrange({ ...homeLayout(), order: ['disk', 'load', 'terminal', 'explorer'] });
+    const home = homeLayout();
+    for (const window of ['containers', 'git'] as const) if (this.snapshot.layout.windows[window].shown !== 'closed') home.windows[window].shown = 'min';
+    this.arrange({ ...home, order: ['git', 'containers', 'disk', 'load', 'terminal', 'explorer'] });
   }
 
   /** Открывает папку в проводнике из другого окна. */

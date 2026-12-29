@@ -1,7 +1,7 @@
 {
   "name": "isobath",
   "productName": "Isobath",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Настольное приложение, в котором SSH-сервер выглядит как рабочий стол",

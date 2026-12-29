@@ -16,6 +16,11 @@ const secret = z.string().min(1).max(4096);
 /** Без управляющих символов: эти строки показываются на экране и уходят на сервер. */
 const line = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}]*$/u);
 
+/** Перевод строки закончил бы пароль раньше времени, и остаток ушёл бы в запущенную программу. */
+const sudoPassword = z.string().min(1).max(1024).regex(/^[^\p{Cc}]*$/u).nullable();
+/** Полный номер контейнера: он попадает в команду, поэтому только такие знаки. */
+const containerId = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const serverDraft = z.strictObject({
   name: line(80).min(1),
   group: line(80),
@@ -61,9 +66,17 @@ export const invokeSchemas = {
   [Channel.filesMore]: z.tuple([id, remotePath, z.int().min(1), z.enum(['utf-8', 'utf-16le', 'windows-1251'])]),
 
   [Channel.filesOwner]: z.tuple([id, remotePath]),
-  /* Перевод строки закончил бы пароль раньше времени, и остаток ушёл бы в SFTP. */
-  [Channel.filesRaise]: z.tuple([id, z.string().min(1).max(1024).regex(/^[^\p{Cc}]*$/u).nullable()]),
+  [Channel.filesRaise]: z.tuple([id, sudoPassword]),
   [Channel.filesLower]: z.tuple([id]),
+
+  [Channel.containersRaise]: z.tuple([id, sudoPassword]),
+  [Channel.containersLower]: z.tuple([id]),
+  [Channel.containersAct]: z.tuple([id, containerId, z.enum(['start', 'stop', 'restart'])]),
+  [Channel.containersLogs]: z.tuple([id, containerId]),
+
+  [Channel.gitList]: z.tuple([id]),
+  [Channel.gitDetails]: z.tuple([id, remotePath]),
+  [Channel.gitSync]: z.tuple([id, remotePath, z.enum(['fetch', 'pull'])]),
 
   [Channel.diskInfo]: z.tuple([id]),
   [Channel.diskStart]: z.tuple([id, remotePath]),
@@ -83,6 +96,7 @@ export const invokeSchemas = {
 export const sendSchemas = {
   [Channel.filesStop]: z.tuple([id, id]),
   [Channel.diskStop]: z.tuple([id]),
+  [Channel.containersWatch]: z.tuple([id, z.boolean()]),
   [Channel.loadWatch]: z.tuple([id, z.boolean()]),
   [Channel.uploadForget]: z.tuple([id]),
   [Channel.transfersCancel]: z.tuple([id]),

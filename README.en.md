@@ -23,6 +23,8 @@ Work in progress: all five planned stages are done, first release is being prepa
 - [x] macOS build for Apple Silicon and Intel
 - [x] NVIDIA and AMD GPUs in the server list
 - [x] Dark theme, animated background, updates
+- [x] Docker containers: state, load, logs, start, stop and restart
+- [x] Git repositories: branch, changes, history and fast-forward updates
 
 Jump hosts (`ProxyJump`) and one-time codes are not supported yet.
 
@@ -43,7 +45,9 @@ On launch Isobath connects to every server in the list. On each one it reads the
 
 While the load window is open it also reads the process list from `/proc`. The disk map runs `du -x` at the lowest priority: on its own only the first time, then on request. Stopping it also stops `du` on the server. Clean-up commands are only typed into the terminal, you run them.
 
-Files are read over SFTP, one folder at a time and only when you open it. A closed folder such as `/var/lib/docker` can be opened with an explicit “open as administrator” button. Only then does the app run `sudo sftp-server -R`, where `-R` means read-only, so it cannot change anything as root. The sudo password stays in memory until you turn this off, disconnect or quit. Uploading is the only action that changes the server, and the app first lists what will be added and what will be replaced. A file is uploaded under a temporary name and moved into place once complete. Whole folders cannot be transferred yet.
+While the containers window is open the app reads `docker ps` and `docker stats`. Containers are started, stopped or restarted only when you press the button; without `docker` group membership the window offers sudo. The Git window looks for repositories in the usual folders and updates them only on request with `git pull --ff-only`.
+
+Files are read over SFTP, one folder at a time and only when you open it. A closed folder such as `/var/lib/docker` can be opened with an explicit “open as administrator” button. The app then runs `sudo sftp-server -R`, where `-R` means read-only, so it cannot change anything as root. The sudo password stays in memory until you turn this off, disconnect or quit. Uploading is the only action that changes the server, and the app first lists what will be added and what will be replaced. A file is uploaded under a temporary name and moved into place once complete. Whole folders cannot be transferred yet.
 
 ## Security
 

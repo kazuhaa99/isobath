@@ -1,5 +1,7 @@
+import type { ContainerAction, ContainersView } from './containers';
 import type { DiskStart, ProcessLoad, ScanStep } from './disk';
 import type { FilesStart, Folder, OpenedFile, TextEncoding, TextPart, TransferView, UploadPlan } from './files';
+import type { GitDetails, GitRepo, GitSync } from './git';
 import type { CheckState, ImportCandidate, ServerDraft, ServerView } from './servers';
 
 /** Все каналы между окном и основным процессом. Других нет. */
@@ -39,6 +41,17 @@ export const Channel = {
   filesOwner: 'files:owner',
   filesRaise: 'files:raise',
   filesLower: 'files:lower',
+
+  containersWatch: 'containers:watch',
+  containersView: 'containers:view',
+  containersRaise: 'containers:raise',
+  containersLower: 'containers:lower',
+  containersAct: 'containers:act',
+  containersLogs: 'containers:logs',
+
+  gitList: 'git:list',
+  gitDetails: 'git:details',
+  gitSync: 'git:sync',
 
   diskInfo: 'disk:info',
   diskStart: 'disk:start',
@@ -175,6 +188,22 @@ export interface IsobathApi {
     /** Читать файлы через sudo. Пароль остаётся в памяти приложения и на диск не попадает. */
     raise(serverId: string, password: string | null): Promise<Result<Raised>>;
     lower(serverId: string): Promise<Result<void>>;
+  };
+  containers: {
+    /** Следить, пока открыто окно. */
+    watch(serverId: string, on: boolean): void;
+    onView(listener: (serverId: string, view: ContainersView) => void): () => void;
+    /** Управлять Docker через sudo. */
+    raise(serverId: string, password: string | null): Promise<Result<Raised>>;
+    lower(serverId: string): Promise<Result<void>>;
+    act(serverId: string, id: string, action: ContainerAction): Promise<Result<void>>;
+    logs(serverId: string, id: string): Promise<Result<string>>;
+  };
+  git: {
+    /** null – Git на сервере не установлен. */
+    list(serverId: string): Promise<Result<GitRepo[] | null>>;
+    details(serverId: string, path: string): Promise<Result<GitDetails>>;
+    sync(serverId: string, path: string, what: GitSync): Promise<Result<void>>;
   };
   disk: {
     info(serverId: string): Promise<Result<DiskStart>>;

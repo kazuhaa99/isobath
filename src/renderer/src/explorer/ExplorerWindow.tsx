@@ -3,10 +3,11 @@ import { type DragEvent, Fragment, useEffect, useRef, useState, useSyncExternalS
 import { flushSync } from 'react-dom';
 import { Frame, type Place } from '../desk/Frame';
 import { Dialog } from '../components/Dialog';
+import { SudoDialog } from '../components/SudoDialog';
 import { count } from '../lib/format';
 import { join, parentOf, parts, shellPath, visible } from '../lib/paths';
 import { reportCommand } from '../terminal/folder';
-import { AdminLine, RaiseButton, SudoDialog } from './Admin';
+import { AdminLine, RaiseButton } from './Admin';
 import { Empty } from './Empty';
 import type { Explorer, ExplorerSnapshot } from './explorer';
 import { FileList } from './FileList';
@@ -89,7 +90,7 @@ export function ExplorerWindow({ explorer, serverName, online, shell, elevated, 
         </p>
       )}
       <Transfers serverId={explorer.serverId} />
-      {state.asking && <SudoDialog explorer={explorer} serverName={serverName} wrong={state.asking.wrong} busy={state.raising} />}
+      {state.asking && <SudoDialog serverName={serverName} text="Приложение откроет закрытые папки от имени администратора и только для чтения." wrong={state.asking.wrong} busy={state.raising} onSubmit={(password) => void explorer.raise(password)} onCancel={() => explorer.cancelRaise()} />}
       {plan && <UploadDialog plan={plan} serverName={serverName} onConfirm={(replace) => void explorer.confirmUpload(replace)} onCancel={() => explorer.cancelUpload()} />}
       {teaching && (
         <TeachFollow

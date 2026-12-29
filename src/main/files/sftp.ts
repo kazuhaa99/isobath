@@ -135,6 +135,10 @@ export class SftpLink {
     return this.elevation !== null;
   }
 
+  get password(): string | null {
+    return this.elevation?.password ?? null;
+  }
+
   elevate(elevation: Elevation | null): void {
     this.elevation = elevation;
     for (const name of ['root-browse', 'root-transfer'] as const) {

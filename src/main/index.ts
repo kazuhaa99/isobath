@@ -226,6 +226,16 @@ function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: Tr
   router.handle(Channel.filesRaise, (_sender, serverId, password) => servers.raise(serverId, password));
   router.handle(Channel.filesLower, (_sender, serverId) => servers.lower(serverId));
 
+  router.on(Channel.containersWatch, (_sender, serverId, on) => servers.containers(serverId).watch(on));
+  router.handle(Channel.containersRaise, (_sender, serverId, password) => servers.raiseContainers(serverId, password));
+  router.handle(Channel.containersLower, (_sender, serverId) => servers.containers(serverId).lower());
+  router.handle(Channel.containersAct, (_sender, serverId, id, action) => servers.containers(serverId).act(id, action));
+  router.handle(Channel.containersLogs, (_sender, serverId, id) => servers.containers(serverId).logs(id));
+
+  router.handle(Channel.gitList, (_sender, serverId) => servers.git(serverId).list());
+  router.handle(Channel.gitDetails, (_sender, serverId, path) => servers.git(serverId).details(path));
+  router.handle(Channel.gitSync, (_sender, serverId, path, what) => servers.git(serverId).sync(path, what));
+
   router.handle(Channel.diskInfo, (_sender, serverId) => servers.disk(serverId).info());
   router.handle(Channel.diskStart, (_sender, serverId, mount) => servers.disk(serverId).start(mount));
   router.on(Channel.diskStop, (_sender, serverId) => servers.disk(serverId).stop());
@@ -297,6 +307,7 @@ if (!app.requestSingleInstanceLock()) {
       check: (checkId, state) => toWindow(Channel.checkChanged, checkId, state),
       online: (id) => transfers?.online(id),
       scan: (id, step) => toWindow(Channel.diskStep, id, step),
+      containers: (id, view) => toWindow(Channel.containersView, id, view),
       processes: (id, list) => toWindow(Channel.loadProcesses, id, list),
     });
     const moves = new TransferManager({

@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import type { Client, ClientChannel, SFTPWrapper } from 'ssh2';
 import { UserError } from '../ipc/router';
 import { viaSh } from './quote';
-import { runText } from './remote';
+import { runCommand, runText } from './remote';
 
 /** Права администратора на просмотр. password пуст, если sudo его не спрашивает. */
 export interface Elevation {
@@ -17,46 +17,40 @@ const SERVERS = ['/usr/lib/openssh/sftp-server', '/usr/libexec/openssh/sftp-serv
  * -R – только чтение: даже от имени root сервер откажет в любой записи.
  * -k – не брать недавно введённый пароль: иначе sudo иногда не читал бы нашу строку, и она попала бы в SFTP.
  */
-const commandOf = ({ server, password }: Elevation): string => viaSh(`LC_ALL=C exec sudo -k ${password === null ? '-n' : '-S'} -- ${server} -R`);
+const sudo = (command: string, password: string | null): string => viaSh(`LC_ALL=C exec sudo -k ${password === null ? '-n' : '-S'} -- ${command}`);
+const commandOf = ({ server, password }: Elevation): string => sudo(`${server} -R`, password);
+
+/** Скрипт от имени root. Пароль, если он нужен, отправляют первой строкой. */
+export const asRoot = (script: string, password: string | null): string => sudo(viaSh(script), password);
 
 function execute(client: Client, command: string): Promise<ClientChannel> {
   return new Promise((resolve, reject) => { client.exec(command, (error, channel) => (error ? reject(error) : resolve(channel))); });
 }
 
-/** Запускает ровно ту команду, которая понадобится, и сразу закрывает ей ввод: без запросов она просто завершится. */
-async function attempt(client: Client, elevation: Elevation): Promise<{ ok: boolean; said: string }> {
-  const channel = await execute(client, commandOf(elevation));
-  return new Promise((resolve) => {
-    let said = '';
-    let code: number | null = null;
-    const timer = setTimeout(() => channel.destroy(), 20_000);
-    channel.resume();
-    channel.stderr.setEncoding('utf8');
-    channel.stderr.on('data', (text: string) => { said = (said + text).slice(-4096); });
-    channel.on('exit', (exit: number | null) => { code = exit; });
-    channel.on('close', () => {
-      clearTimeout(timer);
-      resolve({ ok: code === 0, said });
-    });
-    channel.end(elevation.password === null ? '' : `${elevation.password}\n`);
-  });
-}
-
 const refused = (message: string): UserError => new UserError({ code: 'not-allowed', message });
 
-/** Проверяет, пустит ли sudo. Без пароля пробуем первым делом: на многих серверах он не нужен. */
-export async function elevate(client: Client, password: string | null): Promise<Elevation | 'needs-password' | 'wrong-password'> {
-  const found = (await runText(client, `command -v sudo >/dev/null 2>&1 && echo sudo; for file in ${SERVERS.join(' ')}; do [ -x "$file" ] && echo "$file" && break; done; exit 0`)).trim().split('\n');
-  if (!found.includes('sudo')) throw refused('На сервере нет программы sudo.');
-  const server = SERVERS.find((one) => found.includes(one));
-  if (!server) throw refused('На сервере нет программы sftp-server, без неё закрытые папки не показать.');
+/**
+ * Проверяет, пустит ли sudo именно эту команду. Без пароля пробуем первым делом: на многих серверах он не нужен.
+ * works узнаёт ответ самой программы: она могла завершиться с ошибкой, хотя sudo её пустил.
+ */
+export async function trySudo(client: Client, command: string, passwords: (string | null)[], works: (said: string) => boolean, denial: string): Promise<{ password: string | null } | 'needs-password' | 'wrong-password'> {
+  if (!(await runText(client, 'command -v sudo >/dev/null 2>&1 && echo sudo; exit 0')).includes('sudo')) throw refused('На сервере нет программы sudo.');
+  for (const password of passwords) {
+    const { code, said } = await runCommand(client, sudo(command, password), { input: password, timeout: 20_000, limit: 4096 });
+    if (code === 0 || works(said)) return { password };
+    if (/not in the sudoers|not allowed to|may not run/i.test(said)) throw refused(denial);
+    if (/must have a tty/i.test(said)) throw refused('sudo на этом сервере работает только из терминала.');
+  }
+  return passwords.at(-1) === null || passwords.length > 1 ? 'needs-password' : 'wrong-password';
+}
 
-  const elevation = { server, password };
-  const { ok, said } = await attempt(client, elevation);
-  if (ok) return elevation;
-  if (/not in the sudoers|not allowed to|may not run/i.test(said)) throw refused('sudo не разрешает вам смотреть файлы от имени администратора.');
-  if (/must have a tty/i.test(said)) throw refused('sudo на этом сервере работает только из терминала.');
-  return password === null ? 'needs-password' : 'wrong-password';
+/** sftp-server без запросов сразу завершается, поэтому проверяем ровно ту команду, которая понадобится. */
+export async function elevate(client: Client, passwords: (string | null)[]): Promise<Elevation | 'needs-password' | 'wrong-password'> {
+  const found = (await runText(client, `for file in ${SERVERS.join(' ')}; do [ -x "$file" ] && echo "$file" && break; done; exit 0`)).trim();
+  const server = SERVERS.find((one) => one === found);
+  if (!server) throw refused('На сервере нет программы sftp-server, без неё закрытые папки не показать.');
+  const result = await trySudo(client, `${server} -R`, passwords, () => false, 'sudo не разрешает вам смотреть файлы от имени администратора.');
+  return typeof result === 'string' ? result : { server, ...result };
 }
 
 interface Internals {

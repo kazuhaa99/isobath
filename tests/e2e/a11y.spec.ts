@@ -16,7 +16,9 @@ async function problems(page: Page): Promise<string[]> {
     /* Содержимое терминала рисует xterm: цвета там выбирает программа на сервере. */
     return tool.run({ exclude: ['.xterm'] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] });
   });
-  return violations.flatMap(({ id, nodes }) => nodes.map(({ target, failureSummary }) => `${id}: ${String(target)} ${failureSummary?.split('\n')[1]?.trim() ?? ''}`));
+  /* Размер плитки на карте диска и есть данные: для этого в WCAG 2.5.8 есть исключение. */
+  const essential = (id: string, target: unknown): boolean => id === 'target-size' && String(target).startsWith('button[data-key=');
+  return violations.flatMap(({ id, nodes }) => nodes.filter(({ target }) => !essential(id, target)).map(({ target, failureSummary }) => `${id}: ${String(target)} ${failureSummary?.split('\n')[1]?.trim() ?? ''}`));
 }
 
 test('список и добавление сервера доступны', async ({ page, server, keyPath }) => {
