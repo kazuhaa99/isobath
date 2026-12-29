@@ -1,10 +1,17 @@
+import type { ContainerAction, ContainersView } from './containers';
 import type { DiskStart, ProcessLoad, ScanStep } from './disk';
 import type { FilesStart, Folder, OpenedFile, TextEncoding, TextPart, TransferView, UploadPlan } from './files';
+import type { GitDetails, GitRepo, GitSync } from './git';
 import type { CheckState, ImportCandidate, ServerDraft, ServerView } from './servers';
 
 /** Все каналы между окном и основным процессом. Других нет. */
 export const Channel = {
   appInfo: 'app:info',
+  appearanceGet: 'appearance:get',
+  appearanceSet: 'appearance:set',
+  updateState: 'update:state',
+  updateApply: 'update:apply',
+  updateChanged: 'update:changed',
   clipboardRead: 'clipboard:read',
   clipboardWrite: 'clipboard:write',
 
@@ -32,6 +39,19 @@ export const Channel = {
   filesOpen: 'files:open',
   filesMore: 'files:more',
   filesOwner: 'files:owner',
+  filesRaise: 'files:raise',
+  filesLower: 'files:lower',
+
+  containersWatch: 'containers:watch',
+  containersView: 'containers:view',
+  containersRaise: 'containers:raise',
+  containersLower: 'containers:lower',
+  containersAct: 'containers:act',
+  containersLogs: 'containers:logs',
+
+  gitList: 'git:list',
+  gitDetails: 'git:details',
+  gitSync: 'git:sync',
 
   diskInfo: 'disk:info',
   diskStart: 'disk:start',
@@ -82,6 +102,18 @@ export interface AppInfo {
   canRemember: boolean;
 }
 
+/** ready – скачана и ждёт перезапуска, available – вышла, скачать её должен человек. */
+export interface UpdateState {
+  kind: 'ready' | 'available';
+  version: string;
+}
+
+export interface Appearance {
+  theme: 'system' | 'light' | 'dark';
+  /** Карта глубин на столе колышется. */
+  animated: boolean;
+}
+
 export interface TerminalSize {
   cols: number;
   rows: number;
@@ -94,6 +126,9 @@ export interface OpenedShell {
   windowsBuild?: number;
 }
 
+/** Пустит ли sudo. needs-password – без пароля не пустил. */
+export type Raised = 'on' | 'needs-password' | 'wrong-password';
+
 export type ServerProgram = 'shell' | 'pwsh';
 
 export interface TerminalExit {
@@ -105,6 +140,16 @@ export interface TerminalExit {
 export interface IsobathApi {
   app: {
     info(): Promise<Result<AppInfo>>;
+  };
+  appearance: {
+    get(): Promise<Result<Appearance>>;
+    set(value: Appearance): Promise<Result<void>>;
+  };
+  update: {
+    state(): Promise<Result<UpdateState | null>>;
+    /** Ставит скачанную версию или открывает страницу выпуска. */
+    apply(): Promise<Result<void>>;
+    onChanged(listener: (state: UpdateState) => void): () => void;
   };
   clipboard: {
     readText(): Promise<Result<string>>;
@@ -140,6 +185,25 @@ export interface IsobathApi {
     open(serverId: string, path: string, whole: boolean): Promise<Result<OpenedFile>>;
     more(serverId: string, path: string, from: number, encoding: TextEncoding): Promise<Result<TextPart>>;
     owner(serverId: string, path: string): Promise<Result<string | null>>;
+    /** Читать файлы через sudo. Пароль остаётся в памяти приложения и на диск не попадает. */
+    raise(serverId: string, password: string | null): Promise<Result<Raised>>;
+    lower(serverId: string): Promise<Result<void>>;
+  };
+  containers: {
+    /** Следить, пока открыто окно. */
+    watch(serverId: string, on: boolean): void;
+    onView(listener: (serverId: string, view: ContainersView) => void): () => void;
+    /** Управлять Docker через sudo. */
+    raise(serverId: string, password: string | null): Promise<Result<Raised>>;
+    lower(serverId: string): Promise<Result<void>>;
+    act(serverId: string, id: string, action: ContainerAction): Promise<Result<void>>;
+    logs(serverId: string, id: string): Promise<Result<string>>;
+  };
+  git: {
+    /** null – Git на сервере не установлен. */
+    list(serverId: string): Promise<Result<GitRepo[] | null>>;
+    details(serverId: string, path: string): Promise<Result<GitDetails>>;
+    sync(serverId: string, path: string, what: GitSync): Promise<Result<void>>;
   };
   disk: {
     info(serverId: string): Promise<Result<DiskStart>>;

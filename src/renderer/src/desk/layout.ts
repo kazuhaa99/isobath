@@ -1,7 +1,9 @@
 /** Расстановка окон на столе. Без React: только числа. */
 
-export const WINDOWS = ['explorer', 'terminal', 'load', 'disk'] as const;
+export const WINDOWS = ['explorer', 'terminal', 'load', 'disk', 'containers', 'git'] as const;
 export type DeskWindow = (typeof WINDOWS)[number];
+/** Эти окна делят стол без наложения. Остальные закрыты, пока их не попросят, и ложатся поверх. */
+export const TILED: readonly DeskWindow[] = ['explorer', 'terminal', 'load', 'disk'];
 
 export interface Rect {
   x: number;
@@ -34,16 +36,22 @@ export interface Layout {
 
 export const MIN: Size = { w: 360, h: 200 };
 
-const placed = (): Placed => ({ shown: 'open', rect: null });
+const placed = (shown: Shown = 'open'): Placed => ({ shown, rect: null });
 
 export const homeLayout = (): Layout => ({
-  windows: { explorer: placed(), terminal: placed(), load: placed(), disk: placed() },
-  order: ['disk', 'load', 'explorer', 'terminal'],
+  windows: { explorer: placed(), terminal: placed(), load: placed(), disk: placed(), containers: placed('closed'), git: placed('closed') },
+  order: ['git', 'containers', 'disk', 'load', 'explorer', 'terminal'],
   large: null,
 });
 
 /** Исходная раскладка: слева проводник и терминал, справа карта диска и нагрузка. */
 export function homeRect(window: DeskWindow, area: Size): Rect {
+  if (!TILED.includes(window)) {
+    const shift = window === 'git' ? 32 : 0;
+    const w = Math.round(Math.min(area.w - 24, Math.max(MIN.w, area.w * 0.66)));
+    const h = Math.round(Math.min(area.h - 24, Math.max(MIN.h, area.h * 0.72)));
+    return { w, h, x: Math.min(area.w - w, Math.round((area.w - w) / 2) + shift), y: Math.min(area.h - h, Math.round((area.h - h) / 2) + shift) };
+  }
   const margin = area.h < 680 ? 12 : 24;
   const gap = area.h < 680 ? 12 : 16;
   const inner = { w: area.w - 2 * margin - gap, h: area.h - 2 * margin - gap };
@@ -91,11 +99,15 @@ export function readLayout(text: string | null): Layout {
   }
   for (const window of WINDOWS) {
     const saved = raw?.windows?.[window];
-    if (saved?.shown === 'min' || saved?.shown === 'closed') home.windows[window].shown = saved.shown;
+    if (saved?.shown === 'open' || saved?.shown === 'min' || saved?.shown === 'closed') home.windows[window].shown = saved.shown;
     const { x, y, w, h } = saved?.rect ?? {};
     if (isShare(x) && isShare(y) && isShare(w) && isShare(h)) home.windows[window].rect = { x, y, w, h };
   }
-  if (Array.isArray(raw?.order) && raw.order.length === WINDOWS.length && WINDOWS.every((window) => (raw.order as unknown[]).includes(window))) home.order = raw.order as DeskWindow[];
+  /* В записи прежней версии новых окон нет: кладём их под остальные. */
+  if (Array.isArray(raw?.order)) {
+    const saved = WINDOWS.filter((window) => (raw.order as unknown[]).includes(window));
+    if (saved.length === raw.order.length && TILED.every((window) => saved.includes(window))) home.order = [...WINDOWS.filter((window) => !saved.includes(window)), ...(raw.order as DeskWindow[])];
+  }
   if (WINDOWS.includes(raw?.large as DeskWindow)) home.large = raw.large as DeskWindow;
   return home;
 }

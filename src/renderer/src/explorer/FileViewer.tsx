@@ -4,6 +4,7 @@ import { type Entry, IMAGE_LIMIT } from '../../../shared/files';
 import { bytes, shortMoment } from '../lib/format';
 import { nameOf, shellPath, visible } from '../lib/paths';
 import { CodeView } from './CodeView';
+import { RaiseButton } from './Admin';
 import { Empty } from './Empty';
 import type { Explorer, FileState } from './explorer';
 import { iconOf } from './icons';
@@ -58,7 +59,8 @@ function Body({ explorer, file, broken, name, download, onSuggest }: { explorer:
     if (broken) return <Empty icon={FileQuestion} title="Ссылка ведёт в никуда" text="Файл, на который она указывала, удалён или переименован." />;
     if (problem.code === 'no-access') {
       return (
-        <Empty icon={LockKeyhole} title="Нет прав на этот файл" text={`${problem.message} Откройте его в терминале через sudo: приложение подставит команду, но запустите её вы сами.`}>
+        <Empty icon={LockKeyhole} title="Нет прав на этот файл" text={`${problem.message} Администратор может открыть его здесь для чтения. Или приложение подставит команду в терминал, а запустите её вы сами.`}>
+          <RaiseButton explorer={explorer} busy={explorer.getSnapshot().raising} />
           <button type="button" className="btn" onClick={() => onSuggest(`sudo less -- ${shellPath(path)}`)}>
             <Terminal className="i" aria-hidden="true" />
             Подставить команду

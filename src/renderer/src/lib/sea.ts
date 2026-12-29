@@ -7,7 +7,6 @@ export const SEA_HEIGHT = 900;
 const COLS = 160;
 const ROWS = 100;
 const GRID = 24;
-const BANDS = ['#DDE7ED', '#D2DEE6', '#C6D4DD', '#BCCCD7', '#B1C3D0', '#A6B9C8'] as const;
 const LEVELS = [0.12, 0.22, 0.32, 0.43, 0.54, 0.64, 0.74, 0.83, 0.91, 0.97];
 
 export interface Sea {
@@ -90,18 +89,22 @@ export function buildSea(seed: string): Sea {
 
 /** small – для миниатюры: линии толще, чтобы пережили уменьшение, а цифры не нужны. */
 export function drawSea(context: CanvasRenderingContext2D, sea: Sea, small = false): void {
-  context.fillStyle = BANDS[0];
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string): string => style.getPropertyValue(name).trim();
+  const bands = [1, 2, 3, 4, 5, 6].map((step) => token(`--sea-${step}`));
+  const [shallow = ''] = bands;
+  context.fillStyle = shallow;
   context.fillRect(0, 0, SEA_WIDTH, SEA_HEIGHT);
-  context.strokeStyle = small ? 'rgba(23, 64, 95, .14)' : 'rgba(23, 64, 95, .2)';
+  context.strokeStyle = token(small ? '--sea-line-small' : '--sea-line');
   context.lineWidth = small ? 7 : 0.8;
   sea.paths.forEach((data, index) => {
     const path = new Path2D(data);
-    context.fillStyle = BANDS[Math.min(BANDS.length - 1, Math.floor((index + 1) / 2))] ?? BANDS[0];
+    context.fillStyle = bands[Math.min(bands.length - 1, Math.floor((index + 1) / 2))] ?? shallow;
     context.fill(path);
     context.stroke(path);
   });
   if (small) return;
   context.font = '400 10px "IBM Plex Mono"';
-  context.fillStyle = 'rgba(23, 64, 95, .55)';
+  context.fillStyle = token('--sea-number');
   for (const { x, y, metres } of sea.depths) context.fillText(String(metres), x, y);
 }

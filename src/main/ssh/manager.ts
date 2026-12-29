@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { ServerProgram, TerminalSize } from '../../shared/ipc';
+import type { Raised, ServerProgram, TerminalSize } from '../../shared/ipc';
+import type { ContainersView } from '../../shared/containers';
 import type { ProcessLoad, ScanStep } from '../../shared/disk';
 import type { CheckState, ServerDraft, ServerView } from '../../shared/servers';
 import type { FileBrowser } from '../files/browser';
@@ -12,7 +13,9 @@ import type { TerminalProcess } from '../terminal/manager';
 import { ServerCheck } from './check';
 import { probeHostKey } from './connect';
 import { ServerConnection } from './connection';
+import type { Containers } from './containers';
 import type { DiskScanner } from './disk';
+import type { GitRepos } from './git';
 
 interface Events {
   servers(list: ServerView[]): void;
@@ -20,6 +23,7 @@ interface Events {
   online(id: string): void;
   scan(id: string, step: ScanStep): void;
   processes(id: string, list: ProcessLoad[]): void;
+  containers(id: string, view: ContainersView): void;
 }
 
 const sameLogin = (a: ServerDraft, b: ServerDraft): boolean =>
@@ -98,6 +102,26 @@ export class ServerManager {
     return this.find(id).files;
   }
 
+  raise(id: string, password: string | null): Promise<Raised> {
+    return this.find(id).raise(password);
+  }
+
+  lower(id: string): void {
+    this.find(id).lower();
+  }
+
+  containers(id: string): Containers {
+    return this.find(id).containers;
+  }
+
+  raiseContainers(id: string, password: string | null): Promise<Raised> {
+    return this.find(id).raiseContainers(password);
+  }
+
+  git(id: string): GitRepos {
+    return this.find(id).git;
+  }
+
   disk(id: string): DiskScanner {
     return this.find(id).disk;
   }
@@ -163,6 +187,7 @@ export class ServerManager {
       lastScan: this.store.lastScan(server.id),
       onScan: (step) => this.events.scan(server.id, step),
       onScanned: (scan) => void this.store.rememberScan(server.id, scan),
+      onContainers: (view) => this.events.containers(server.id, view),
       onProcesses: (list) => this.events.processes(server.id, list),
     });
     this.connections.set(server.id, connection);

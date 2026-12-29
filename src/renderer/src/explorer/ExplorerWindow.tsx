@@ -3,9 +3,11 @@ import { type DragEvent, Fragment, useEffect, useRef, useState, useSyncExternalS
 import { flushSync } from 'react-dom';
 import { Frame, type Place } from '../desk/Frame';
 import { Dialog } from '../components/Dialog';
+import { SudoDialog } from '../components/SudoDialog';
 import { count } from '../lib/format';
 import { join, parentOf, parts, shellPath, visible } from '../lib/paths';
 import { reportCommand } from '../terminal/folder';
+import { AdminLine, RaiseButton } from './Admin';
 import { Empty } from './Empty';
 import type { Explorer, ExplorerSnapshot } from './explorer';
 import { FileList } from './FileList';
@@ -20,6 +22,8 @@ interface Props {
   serverName: string;
   online: boolean;
   shell: string | null;
+  /** Файлы читаются с правами администратора. */
+  elevated: boolean;
   /** Терминал сообщает свою папку. */
   tellsFolder: boolean;
   place: Place;
@@ -28,7 +32,7 @@ interface Props {
   onSuggest: (command: string) => void;
 }
 
-export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolder, place, onTerminal, onSuggest }: Props) {
+export function ExplorerWindow({ explorer, serverName, online, shell, elevated, tellsFolder, place, onTerminal, onSuggest }: Props) {
   const state = useSyncExternalStore(explorer.subscribe, explorer.getSnapshot);
   const { path, file, canBack, follow, plan, notice, home } = state;
   const [teaching, setTeaching] = useState(false);
@@ -71,6 +75,7 @@ export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolde
           Нет связи. Показано то, что было прочитано раньше.
         </p>
       )}
+      {elevated && <AdminLine explorer={explorer} />}
       <div className="exp">
         <Sidebar explorer={explorer} state={state} />
         <Main explorer={explorer} state={state} online={online} onTerminal={onTerminal} onSuggest={onSuggest} />
@@ -85,6 +90,7 @@ export function ExplorerWindow({ explorer, serverName, online, shell, tellsFolde
         </p>
       )}
       <Transfers serverId={explorer.serverId} />
+      {state.asking && <SudoDialog serverName={serverName} text="Приложение откроет закрытые папки от имени администратора и только для чтения." wrong={state.asking.wrong} busy={state.raising} onSubmit={(password) => void explorer.raise(password)} onCancel={() => explorer.cancelRaise()} />}
       {plan && <UploadDialog plan={plan} serverName={serverName} onConfirm={(replace) => void explorer.confirmUpload(replace)} onCancel={() => explorer.cancelUpload()} />}
       {teaching && (
         <TeachFollow
@@ -194,7 +200,8 @@ function Contents({ explorer, state, online, onTerminal, onSuggest }: MainProps)
   if (folder?.problem && !folder.entries) {
     if (folder.problem.code === 'no-access') {
       return (
-        <Empty icon={LockKeyhole} title="Нет прав на эту папку" text={`${name} закрыта для вас. Откройте её в терминале через sudo: приложение подставит команду, но запустите её вы сами.`}>
+        <Empty icon={LockKeyhole} title="Нет прав на эту папку" text={`${name} закрыта для вас. Администратор может открыть её здесь для чтения. Или приложение подставит команду в терминал, а запустите её вы сами.`}>
+          <RaiseButton explorer={explorer} busy={state.raising} />
           <button type="button" className="btn" onClick={() => onSuggest(`sudo ls -la -- ${shellPath(path)}`)}>
             <Terminal className="i" aria-hidden="true" />
             Подставить команду

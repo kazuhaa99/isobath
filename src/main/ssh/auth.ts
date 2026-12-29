@@ -54,7 +54,8 @@ export const ignoreSystemAgent = (): void => { systemAgent = false; };
 async function findAgent(): Promise<string> {
   const candidates = [process.env['SSH_AUTH_SOCK'], systemAgent && process.platform === 'win32' ? '\\\\.\\pipe\\openssh-ssh-agent' : undefined];
   for (const path of candidates) if (path && (await reachable(path))) return path;
-  throw stop('SSH-агент не запущен. Запустите службу «OpenSSH Authentication Agent» или выберите вход по ключу.');
+  const how = process.platform === 'win32' ? 'Запустите службу «OpenSSH Authentication Agent»' : 'Запустите ssh-agent';
+  throw stop(`SSH-агент не запущен. ${how} или выберите вход по ключу.`);
 }
 
 export async function prepareCredentials(draft: ServerDraft, secret: string | null): Promise<Credentials> {

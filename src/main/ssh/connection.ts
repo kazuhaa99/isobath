@@ -1,7 +1,8 @@
 import type { Client } from 'ssh2';
-import type { ServerProgram, TerminalSize } from '../../shared/ipc';
+import type { Raised, ServerProgram, TerminalSize } from '../../shared/ipc';
 import type { DiskScan, ProcessLoad, ScanStep } from '../../shared/disk';
-import type { DiskParts, ServerFacts, ServerState, ServerStats, ServerView } from '../../shared/servers';
+import type { ContainersView } from '../../shared/containers';
+import type { DiskParts, Gpu, ServerFacts, ServerState, ServerStats, ServerView } from '../../shared/servers';
 import { FileBrowser } from '../files/browser';
 import { SftpLink } from '../files/sftp';
 import { UserError } from '../ipc/router';
@@ -14,6 +15,10 @@ import { openClient } from './connect';
 import { DiskScanner } from './disk';
 import { watchProcesses } from './processes';
 import { ConnectError, type Problem } from './problem';
+import { Containers } from './containers';
+import { GitRepos } from './git';
+import { elevate } from './sudo';
+import { watchGpus } from './gpu';
 import { measureDisk, readFacts, watchStats } from './remote';
 import { openShell } from './shell';
 
@@ -28,6 +33,7 @@ export interface ConnectionDeps {
   onScan(step: ScanStep): void;
   onScanned(scan: DiskScan): void;
   onProcesses(list: ProcessLoad[]): void;
+  onContainers(view: ContainersView): void;
 }
 
 /** Паузы между попытками, секунды. Последняя повторяется. */
@@ -44,10 +50,13 @@ export class ServerConnection {
   readonly link = new SftpLink();
   readonly files = new FileBrowser(this.link);
   readonly disk: DiskScanner;
+  readonly git = new GitRepos(this.link);
+  readonly containers: Containers;
   private stopProcesses: (() => void) | null = null;
   private state: ServerState = { kind: 'idle' };
   private facts: ServerFacts | null = null;
   private stats: ServerStats | null;
+  private gpus: Gpu[];
   private parts: DiskParts | null;
   private client: Client | null = null;
   private run: AbortController | null = null;
@@ -60,14 +69,41 @@ export class ServerConnection {
 
   constructor(public server: StoredServer, private readonly deps: ConnectionDeps) {
     this.stats = deps.lastSeen.stats;
+    this.gpus = deps.lastSeen.gpus;
     this.parts = deps.lastSeen.parts;
+    this.containers = new Containers(this.link, (view) => deps.onContainers(view));
     this.disk = new DiskScanner(this.link, deps.lastScan, { step: (step) => deps.onScan(step), done: (scan) => deps.onScanned(scan) });
   }
 
   view(): ServerView {
     const { id, draft } = this.server;
     const key = this.deps.knownHosts.get(draft.host, draft.port);
-    return { id, ...draft, fingerprint: key && fingerprintOf(key), state: this.state, facts: this.facts, stats: this.stats, parts: this.parts };
+    return { id, ...draft, fingerprint: key && fingerprintOf(key), state: this.state, facts: this.facts, stats: this.stats, parts: this.parts, gpus: this.gpus, elevated: this.link.elevated };
+  }
+
+  /** Просмотр файлов с правами администратора. Включает и выключает его только человек. */
+  async raise(password: string | null): Promise<Raised> {
+    const client = this.link.connection;
+    const result = await elevate(client, this.passwords(password, this.containers.password));
+    if (typeof result === 'string') return result;
+    if (this.client !== client) throw new UserError({ code: 'offline', message: 'Нет связи с сервером. Повторите, когда она появится.' });
+    this.link.elevate(result);
+    this.deps.onChange();
+    return 'on';
+  }
+
+  /** Права на Docker – отдельное согласие, но уже введённый пароль второй раз не спрашиваем. */
+  raiseContainers(password: string | null): Promise<Raised> {
+    return this.containers.raise(this.passwords(password, this.link.password));
+  }
+
+  private passwords(typed: string | null, known: string | null): (string | null)[] {
+    return typed !== null ? [typed] : known !== null ? [null, known] : [null];
+  }
+
+  lower(): void {
+    this.link.elevate(null);
+    this.deps.onChange();
   }
 
   /** Подключиться сейчас: по просьбе человека или при запуске. */
@@ -79,6 +115,8 @@ export class ServerConnection {
   }
 
   disconnect(): void {
+    this.link.elevate(null);
+    this.containers.forget();
     this.stop();
     this.dropped = false;
     this.setState({ kind: 'idle' });
@@ -116,6 +154,7 @@ export class ServerConnection {
     clearTimeout(this.timer);
     this.disk.stop();
     this.watchLoad(false);
+    this.containers.watch(false);
     this.run?.abort();
     this.run = null;
     this.client?.end();
@@ -174,6 +213,11 @@ export class ServerConnection {
         if (Date.now() - this.savedAt > SAVE_EVERY) this.saveSeen();
         this.deps.onChange();
       });
+      watchGpus(client, (gpus) => {
+        if (signal.aborted) return;
+        this.gpus = gpus;
+        this.deps.onChange();
+      });
       const facts = await readFacts(client);
       if (signal.aborted) return;
       this.facts = facts;
@@ -216,7 +260,7 @@ export class ServerConnection {
   private saveSeen(): void {
     if (!this.stats && !this.parts) return;
     this.savedAt = Date.now();
-    this.deps.onSeen({ stats: this.stats, parts: this.parts });
+    this.deps.onSeen({ stats: this.stats, parts: this.parts, gpus: this.gpus });
   }
 
   private setState(state: ServerState): void {

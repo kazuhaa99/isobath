@@ -13,6 +13,8 @@ interface Identity {
   groups: Set<number>;
 }
 
+const ROOT: Identity = { uid: 0, groups: new Set() };
+
 const PLACES: [PlaceKind, string][] = [
   ['settings', '/etc/nginx'],
   ['settings', '/etc/apache2'],
@@ -86,7 +88,7 @@ export class FileBrowser {
     const reading = { stopped: false };
     this.reading.set(requestId, reading);
     try {
-      const [sftp, me] = await Promise.all([this.link.lane('browse'), this.identity()]);
+      const [sftp, me] = await Promise.all([this.link.reader('browse'), this.link.elevated ? ROOT : this.identity()]);
       const handle = await sftp.openFolder(path);
       const entries: Entry[] = [];
       let partial = false;
@@ -145,7 +147,7 @@ export class FileBrowser {
 
   private async withFile<T>(path: string, read: (sftp: Sftp, handle: Buffer, meta: FileMeta) => Promise<T>): Promise<T> {
     try {
-      const sftp = await this.link.lane('browse');
+      const sftp = await this.link.reader('browse');
       const stats = await sftp.stat(path);
       /* Канал или устройство могли бы молчать бесконечно, поэтому открываем только обычные файлы. */
       if (!stats.isFile()) throw new UserError({ code: 'not-allowed', message: 'Это не обычный файл, а устройство или канал. Показать в нём нечего.' });

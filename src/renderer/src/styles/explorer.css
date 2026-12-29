@@ -21,7 +21,7 @@
 .row .i { color: var(--ink-3); }
 .row .hint { margin-inline-start: auto; padding-inline-start: 8px; font-size: 12px; color: var(--ink-3); }
 .row[aria-current="true"] { background: var(--action-soft); color: var(--action-ink); }
-.row[aria-current="true"] .i { color: var(--action); }
+.row[aria-current="true"] .i { color: var(--action-text); }
 .row:focus-visible { outline-offset: -2px; }
 
 .tree { position: relative; border-radius: var(--r-ctl); }
@@ -29,7 +29,7 @@
 .node { position: absolute; inset: 0 0 auto; transition: transform var(--base) var(--ease); }
 .node.fresh > .row { animation: unfold var(--base) var(--ease); }
 .node[aria-selected="true"] > .row { background: var(--action-soft); color: var(--action-ink); }
-.node[aria-selected="true"] > .row .i { color: var(--action); }
+.node[aria-selected="true"] > .row .i { color: var(--action-text); }
 .twist { flex: none; width: 16px; height: 28px; margin-inline-end: -4px; display: grid; place-items: center; }
 .twist .i { width: 12px; height: 12px; transition: transform var(--base) var(--ease); }
 .node[aria-expanded="true"] .twist .i { transform: rotate(90deg); }
@@ -109,7 +109,7 @@
 .secrets .n { flex: none; width: 52px; padding-inline-end: 16px; text-align: end; color: var(--line-number); }
 .mask { letter-spacing: 1px; color: var(--ink-3); }
 .value { user-select: text; }
-.reveal { margin-inline-start: 12px; padding: 3px 6px; border-radius: 4px; font: 500 12px/18px var(--sans); color: var(--action); }
+.reveal { margin-inline-start: 12px; padding: 3px 6px; border-radius: 4px; font: 500 12px/18px var(--sans); color: var(--action-text); }
 .reveal:hover { background: var(--action-soft); }
 .note .reveal { margin-inline-start: 0; }
 
@@ -141,3 +141,7 @@
 .plan code { font: 400 12px/20px var(--mono); white-space: pre; }
 .plan small { grid-column: 1 / -1; font-size: 12px; line-height: 16px; }
 .dialog .acts { flex-wrap: wrap; }
+
+/* Права администратора видны всё время, пока включены. */
+.note.admin { flex: none; display: flex; align-items: center; gap: 8px; background: var(--action-soft); color: var(--action-ink); }
+.sudo { display: grid; gap: 16px; }

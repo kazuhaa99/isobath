@@ -2,7 +2,7 @@
 FROM debian:bookworm-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssh-server sudo vim-tiny vim htop procps less locales \
+ && apt-get install -y --no-install-recommends openssh-server sudo git vim-tiny vim htop procps less locales \
  && sed -i 's/^# *\(ru_RU.UTF-8\|en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen \
  && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
  && useradd -m -s /bin/bash -G sudo deploy \

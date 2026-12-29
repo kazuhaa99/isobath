@@ -35,6 +35,9 @@ interface Snapshot {
   plan: UploadPlan | null;
   /** Последняя неудача загрузки или скачивания, которую надо показать словами. */
   notice: string | null;
+  /** Спрашиваем пароль sudo. */
+  asking: { wrong: boolean } | null;
+  raising: boolean;
 }
 
 type Spot = { path: string; file: string | null };
@@ -46,7 +49,7 @@ const lostLink: Failure = { code: 'offline', message: 'Нет связи с се
 export class Explorer {
   private snapshot: Snapshot = {
     home: null, places: [], problem: null, path: '/', file: null, folders: new Map(), open: new Set(['/']),
-    selected: null, canBack: false, follow: true, plan: null, notice: null,
+    selected: null, canBack: false, follow: true, plan: null, notice: null, asking: null, raising: false,
   };
   private readonly listeners = new Set<() => void>();
   private readonly history: Spot[] = [];
@@ -215,6 +218,35 @@ export class Explorer {
   cancelUpload(): void {
     if (this.snapshot.plan) window.isobath.upload.forget(this.snapshot.plan.id);
     this.update({ plan: null });
+  }
+
+  /** Просмотр с правами администратора. Без пароля пробуем сразу, спрашиваем, только если sudo не пустил. */
+  async raise(password: string | null): Promise<void> {
+    if (this.snapshot.raising) return;
+    this.update({ raising: true, notice: null });
+    const result = await window.isobath.files.raise(this.serverId, password);
+    this.update({ raising: false });
+    if (!result.ok) return this.update({ asking: null, notice: result.error.message });
+    if (result.value !== 'on') return this.update({ asking: { wrong: result.value === 'wrong-password' } });
+    this.update({ asking: null });
+    this.reread();
+  }
+
+  cancelRaise(): void {
+    this.update({ asking: null });
+  }
+
+  /** Прочитанное с правами администратора на экране не оставляем. */
+  async lower(): Promise<void> {
+    await window.isobath.files.lower(this.serverId);
+    this.reread();
+  }
+
+  /** Права сменились, поэтому прежние папки больше не верны. */
+  private reread(): void {
+    const { path, file } = this.snapshot;
+    this.update({ folders: new Map(), file: null });
+    this.show({ path, file: file?.path ?? null });
   }
 
   dismissNotice(): void {

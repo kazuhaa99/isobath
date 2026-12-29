@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { AxeResults } from 'axe-core';
-import { expect, test, USER } from './app';
+import { expect, TERMINAL, test, USER } from './app';
 
 const axe = readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -16,7 +16,9 @@ async function problems(page: Page): Promise<string[]> {
     /* Содержимое терминала рисует xterm: цвета там выбирает программа на сервере. */
     return tool.run({ exclude: ['.xterm'] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] });
   });
-  return violations.flatMap(({ id, nodes }) => nodes.map(({ target, failureSummary }) => `${id}: ${String(target)} ${failureSummary?.split('\n')[1]?.trim() ?? ''}`));
+  /* Размер плитки на карте диска и есть данные: для этого в WCAG 2.5.8 есть исключение. */
+  const essential = (id: string, target: unknown): boolean => id === 'target-size' && String(target).startsWith('button[data-key=');
+  return violations.flatMap(({ id, nodes }) => nodes.filter(({ target }) => !essential(id, target)).map(({ target, failureSummary }) => `${id}: ${String(target)} ${failureSummary?.split('\n')[1]?.trim() ?? ''}`));
 }
 
 test('список и добавление сервера доступны', async ({ page, server, keyPath }) => {
@@ -36,6 +38,22 @@ test('список и добавление сервера доступны', asy
   await page.getByRole('button', { name: 'Сохранить и открыть' }).click();
   await page.getByRole('tab', { name: 'Серверы' }).click();
   await expect(page.getByText('На связи')).toBeVisible();
+  expect(await problems(page)).toEqual([]);
+});
+
+test('тёмная тема доступна, а живой фон останавливается по просьбе', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('tab', { name: 'Этот компьютер' }).click();
+  const seas = page.locator('canvas.sea');
+  await expect(seas).toHaveCount(2);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await expect(seas).toHaveCount(1);
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+  await expect(seas).toHaveCount(2);
+  await page.getByRole('button', { name: 'Оформление' }).click();
+  await page.getByRole('button', { name: 'Живой фон' }).click();
+  await expect(seas).toHaveCount(1);
   expect(await problems(page)).toEqual([]);
 });
 
@@ -93,11 +111,11 @@ test('масштаб 200 %: ничего не уходит за край и не
   await running.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(2));
   await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThan(800);
   const overflow = (): Promise<string[]> => page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.servers, .add, .dock, .desk, .exp-tools, .disk-line')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1).map(({ className }) => className));
-  expect(await overflow()).toEqual([]);
-  for (const name of ['Проводник', 'PowerShell', 'Нагрузка', 'Карта диска']) await expect(page.getByRole('group', { name: 'Окна' }).getByRole('button', { name })).toBeInViewport();
+    [...document.querySelectorAll<HTMLElement>('.top, .servers, .add, .dock, .desk, .exp-tools, .disk-line')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1).map(({ className }) => className));
+  await expect.poll(overflow).toEqual([]);
+  for (const name of ['Проводник', TERMINAL, 'Нагрузка', 'Карта диска']) await expect(page.getByRole('group', { name: 'Окна' }).getByRole('button', { name })).toBeInViewport();
   await page.getByRole('tab', { name: 'Серверы' }).click();
-  expect(await overflow()).toEqual([]);
+  await expect.poll(overflow).toEqual([]);
   await page.getByRole('button', { name: 'Добавить сервер' }).click();
-  expect(await overflow()).toEqual([]);
+  await expect.poll(overflow).toEqual([]);
 });

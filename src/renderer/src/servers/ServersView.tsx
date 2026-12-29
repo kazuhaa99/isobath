@@ -8,6 +8,7 @@ import { SeaMap } from '../components/SeaMap';
 import { gigabytes, moment, percent } from '../lib/format';
 import { seaBitmap } from '../lib/sea-cache';
 import { DiskBar, DiskLegend } from './DiskBar';
+import { GpuLine } from './GpuLine';
 import { loadServers, useServers, useServersProblem } from './store';
 
 interface Props {
@@ -115,7 +116,7 @@ export function ServersView({ onOpen, onAdd, onEdit, onRemoved }: Props) {
 
 function ServerRow({ server, onOpen, onEdit, onRemove }: { server: ServerView; onOpen: Props['onOpen']; onEdit: () => void; onRemove: () => void }) {
   const thumbnail = useRef<HTMLSpanElement>(null);
-  const { id, name, user, host, port, state, stats, parts } = server;
+  const { id, name, user, host, port, state, stats, parts, gpus } = server;
   const seed = server.fingerprint ?? id;
   const live = state.kind === 'online';
   const { disk = null, memory = null, cpu = null } = stats ?? {};
@@ -141,7 +142,7 @@ function ServerRow({ server, onOpen, onEdit, onRemove }: { server: ServerView; o
         <RowState server={server} />
         <span className={`r big num${live && cpu !== null && cpu > 0.85 ? ' hot' : ''}`}>{cpu === null ? '–' : percent(cpu)}</span>
         <span className={`r big num${live && memory && memory.used / memory.total > 0.9 ? ' hot' : ''}`}>{memory ? percent(memory.used / memory.total) : '–'}</span>
-        <span>
+        <span className="space">
           {disk ? (
             <>
               <span className="dline num">
@@ -156,6 +157,7 @@ function ServerRow({ server, onOpen, onEdit, onRemove }: { server: ServerView; o
             <span className="muted">{live ? 'Размер диска неизвестен' : 'Данные появятся после подключения'}</span>
           )}
         </span>
+        <GpuLine gpus={gpus} />
       </button>
       <Menu
         label={`Действия с ${name}`}

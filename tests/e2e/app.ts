@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,8 @@ const run = promisify(execFile);
 export const IMAGE = 'isobath-test-ssh';
 export const USER = 'deploy';
 export const PASSWORD = 'pristan-7';
+/** Окно терминала на Mac называется иначе. */
+export const TERMINAL = process.platform === 'darwin' ? 'Терминал' : 'PowerShell';
 
 export const docker = async (...args: string[]): Promise<string> => {
   const { stdout, stderr } = await run('docker', args, { encoding: 'utf8' });
@@ -170,7 +172,7 @@ interface Fixtures {
 export const test = base.extend<Fixtures>({
   blocked: async ({}, use) => use({ expected: false }),
   data: async ({}, use) => {
-    const data = await mkdtemp(path.join(tmpdir(), 'isobath-test-'));
+    const data = await realpath(await mkdtemp(path.join(tmpdir(), 'isobath-test-')));
     await mkdir(path.join(data, 'home', '.ssh'), { recursive: true });
     await use(data);
     await Promise.all([...Running.started].filter((running) => running.data === data).map((running) => running.stop().catch(() => undefined)));

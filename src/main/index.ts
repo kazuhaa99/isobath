@@ -3,6 +3,7 @@ import { release, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell, type WebContents } from 'electron';
 import { Channel, type AppInfo } from '../shared/ipc';
+import { AppearanceStore, followTheme, windowColors } from './appearance';
 import { TransferManager } from './files/transfers';
 import { createRouter, UserError } from './ipc/router';
 import { serveApp } from './protocol';
@@ -17,6 +18,7 @@ import { ServerStore } from './store/servers';
 import { TerminalManager, type TerminalOwner } from './terminal/manager';
 import { startLocalShell } from './terminal/pty';
 import { findLocalShell, shellEnv, type ShellCommand } from './terminal/shell';
+import { RELEASE_PAGE, type Updates, watchUpdates } from './update';
 
 /* Эти переменные работают только при разработке. В собранном приложении они не читаются. */
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
@@ -26,6 +28,7 @@ const allowedOrigin = devUrl ? originOf(devUrl) : APP_ORIGIN;
 const terminals = new TerminalManager();
 let mainWindow: BrowserWindow | null = null;
 let transfers: TransferManager | null = null;
+let updates: Updates | null = null;
 
 /* Тесты не видят настоящий ~/.ssh и не могут подключиться дальше этого компьютера. */
 const sshHome = testing ? join(app.getPath('userData'), 'home') : app.getPath('home');
@@ -46,9 +49,8 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     title: 'Isobath',
-    backgroundColor: '#C6D4DD',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#EEF2F5', symbolColor: '#12212E', height: 39 },
+    ...windowColors(),
     /* тесты не должны выскакивать поверх работы */
     ...(testing ? { x: -20_000, y: 0, skipTaskbar: true, focusable: true } : {}),
     webPreferences: {
@@ -59,6 +61,7 @@ function createWindow(): void {
     },
   });
   mainWindow = window;
+  followTheme(window);
   window.setMenuBarVisibility(false);
   window.once('ready-to-show', () => (testing ? window.showInactive() : window.show()));
 
@@ -100,6 +103,35 @@ async function askToClose(window: BrowserWindow, moves: TransferManager): Promis
   if (!window.isDestroyed()) window.close();
 }
 
+/** Без меню «Правка» на Mac не работают Cmd+C и Cmd+V. Cmd+W нет намеренно: он закрыл бы все терминалы. */
+const MAC_MENU: Electron.MenuItemConstructorOptions[] = [
+  {
+    role: 'appMenu',
+    submenu: [
+      { role: 'about', label: 'О программе Isobath' },
+      { type: 'separator' },
+      { role: 'hide', label: 'Скрыть Isobath' },
+      { role: 'hideOthers', label: 'Скрыть остальные' },
+      { role: 'unhide', label: 'Показать все' },
+      { type: 'separator' },
+      { role: 'quit', label: 'Завершить Isobath' },
+    ],
+  },
+  {
+    label: 'Правка',
+    submenu: [
+      { role: 'undo', label: 'Отменить' },
+      { role: 'redo', label: 'Повторить' },
+      { type: 'separator' },
+      { role: 'cut', label: 'Вырезать' },
+      { role: 'copy', label: 'Скопировать' },
+      { role: 'paste', label: 'Вставить' },
+      { role: 'selectAll', label: 'Выбрать все' },
+    ],
+  },
+  { label: 'Окно', submenu: [{ role: 'minimize', label: 'Свернуть' }, { role: 'zoom', label: 'Изменить масштаб окна' }] },
+];
+
 /**
  * В обычном меню Electron есть Ctrl+R и Ctrl+W: первое стёрло бы открытые терминалы, второе закрыло бы окно.
  * Оставляем только масштаб.
@@ -107,10 +139,16 @@ async function askToClose(window: BrowserWindow, moves: TransferManager): Promis
 function setMenu(): void {
   const zoom: Electron.MenuItemConstructorOptions = {
     label: 'Вид',
-    submenu: [{ role: 'zoomIn', accelerator: 'CommandOrControl+=' }, { role: 'zoomIn', accelerator: 'CommandOrControl+Plus', visible: false }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }],
+    submenu: [
+      { role: 'zoomIn', label: 'Крупнее', accelerator: 'CommandOrControl+=' },
+      { role: 'zoomIn', accelerator: 'CommandOrControl+Plus', visible: false },
+      { role: 'zoomOut', label: 'Мельче' },
+      { role: 'resetZoom', label: 'Обычный размер' },
+      { role: 'togglefullscreen', label: 'Во весь экран' },
+    ],
   };
   const developer: Electron.MenuItemConstructorOptions[] = app.isPackaged ? [] : [{ label: 'Разработка', submenu: [{ role: 'toggleDevTools' }] }];
-  const mac: Electron.MenuItemConstructorOptions[] = process.platform === 'darwin' ? [{ role: 'appMenu' }, { role: 'editMenu' }] : [];
+  const mac: Electron.MenuItemConstructorOptions[] = process.platform === 'darwin' ? MAC_MENU : [];
   Menu.setApplicationMenu(Menu.buildFromTemplate([...mac, zoom, ...developer]));
 }
 
@@ -132,12 +170,21 @@ function localShell(): ShellCommand | null {
   return { ...found, args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'Set-PSReadLineOption -HistorySaveStyle SaveNothing'] };
 }
 
-function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: TransferManager): void {
+function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: TransferManager, look: AppearanceStore): void {
   const router = createRouter(ipcMain, createSenderCheck(allowedOrigin));
 
   router.handle(Channel.appInfo, (): AppInfo => {
     const { platform } = process;
     return { version: app.getVersion(), canRemember: secrets.canRemember, platform: platform === 'win32' || platform === 'darwin' || platform === 'linux' ? platform : 'other' };
+  });
+  router.handle(Channel.appearanceGet, () => look.value);
+  router.handle(Channel.appearanceSet, (_sender, value) => look.set(value));
+  router.handle(Channel.updateState, () => updates?.state ?? null);
+  router.handle(Channel.updateApply, async () => {
+    if (updates?.state?.kind === 'available') return shell.openExternal(RELEASE_PAGE);
+    /* Установщик закрыл бы приложение посреди передачи. */
+    if (transfers.unfinished) throw new UserError({ code: 'not-allowed', message: 'Дождитесь конца передачи файлов.' });
+    updates?.install();
   });
   router.handle(Channel.clipboardRead, () => clipboard.readText());
   router.handle(Channel.clipboardWrite, (_sender, text) => clipboard.writeText(text));
@@ -176,6 +223,19 @@ function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: Tr
 
   router.handle(Channel.filesOwner, (_sender, serverId, path) => servers.files(serverId).owner(path));
 
+  router.handle(Channel.filesRaise, (_sender, serverId, password) => servers.raise(serverId, password));
+  router.handle(Channel.filesLower, (_sender, serverId) => servers.lower(serverId));
+
+  router.on(Channel.containersWatch, (_sender, serverId, on) => servers.containers(serverId).watch(on));
+  router.handle(Channel.containersRaise, (_sender, serverId, password) => servers.raiseContainers(serverId, password));
+  router.handle(Channel.containersLower, (_sender, serverId) => servers.containers(serverId).lower());
+  router.handle(Channel.containersAct, (_sender, serverId, id, action) => servers.containers(serverId).act(id, action));
+  router.handle(Channel.containersLogs, (_sender, serverId, id) => servers.containers(serverId).logs(id));
+
+  router.handle(Channel.gitList, (_sender, serverId) => servers.git(serverId).list());
+  router.handle(Channel.gitDetails, (_sender, serverId, path) => servers.git(serverId).details(path));
+  router.handle(Channel.gitSync, (_sender, serverId, path, what) => servers.git(serverId).sync(path, what));
+
   router.handle(Channel.diskInfo, (_sender, serverId) => servers.disk(serverId).info());
   router.handle(Channel.diskStart, (_sender, serverId, mount) => servers.disk(serverId).start(mount));
   router.on(Channel.diskStop, (_sender, serverId) => servers.disk(serverId).stop());
@@ -205,7 +265,7 @@ function registerIpc(servers: ServerManager, secrets: SecretStore, transfers: Tr
   router.handle(Channel.terminalOpenLocal, (sender, id, size) => {
     const local = localShell();
     if (!local) {
-      throw new UserError({ code: 'shell-missing', message: 'PowerShell не найден на этом компьютере. Установите его и повторите.' });
+      throw new UserError({ code: 'shell-missing', message: process.platform === 'win32' ? 'PowerShell не найден на этом компьютере. Установите его и повторите.' : 'На этом компьютере не нашлась командная оболочка.' });
     }
     terminals.open(ownerOf(sender), id, () => startLocalShell(local, size, app.getPath('home'), shellEnv(process.env, app.getVersion())));
     const build = process.platform === 'win32' ? Number(release().split('.')[2]) : NaN;
@@ -225,13 +285,8 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
-  });
-  app.on('activate', () => {
-    if (!mainWindow) createWindow();
-  });
-  app.on('before-quit', () => terminals.closeAll());
+  /* Окно одно, без него приложению нечего делать, поэтому и на Mac выходим вместе с ним. */
+  app.on('window-all-closed', () => app.quit());
 
   void app.whenReady().then(async () => {
     denyPermissions(session.defaultSession);
@@ -241,7 +296,8 @@ if (!app.requestSingleInstanceLock()) {
     const store = new ServerStore(file('servers.json'), file('last-seen.json'), file('disk-maps.json'));
     const knownHosts = new KnownHosts(file('known-hosts.json'));
     const secrets = new SecretStore(file('secrets.json'), safeStorage);
-    await Promise.all([store.load(), knownHosts.load(), secrets.load()]);
+    const look = new AppearanceStore(file('appearance.json'));
+    await Promise.all([store.load(), knownHosts.load(), secrets.load(), look.load()]);
 
     const toWindow = (channel: string, ...args: unknown[]): void => {
       if (mainWindow && !mainWindow.webContents.isDestroyed()) mainWindow.webContents.send(channel, ...args);
@@ -251,6 +307,7 @@ if (!app.requestSingleInstanceLock()) {
       check: (checkId, state) => toWindow(Channel.checkChanged, checkId, state),
       online: (id) => transfers?.online(id),
       scan: (id, step) => toWindow(Channel.diskStep, id, step),
+      containers: (id, view) => toWindow(Channel.containersView, id, view),
       processes: (id, list) => toWindow(Channel.loadProcesses, id, list),
     });
     const moves = new TransferManager({
@@ -259,15 +316,18 @@ if (!app.requestSingleInstanceLock()) {
       changed: (list) => toWindow(Channel.transfersChanged, list),
     });
     transfers = moves;
-    app.on('before-quit', () => {
+    /* Не before-quit: на Mac после Cmd+Q человек ещё может ответить «Продолжить передачу». */
+    app.on('will-quit', () => {
+      terminals.closeAll();
       moves.dispose();
       servers.dispose();
     });
     powerMonitor.on('resume', () => servers.resume());
 
-    registerIpc(servers, secrets, moves);
+    registerIpc(servers, secrets, moves, look);
     setMenu();
     servers.connectAll();
     createWindow();
+    if (app.isPackaged) updates = watchUpdates((state) => toWindow(Channel.updateChanged, state));
   });
 }

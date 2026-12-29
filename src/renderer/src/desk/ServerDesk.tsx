@@ -1,15 +1,18 @@
-import { Activity, FolderTree, LayoutDashboard, LayoutGrid, Terminal } from 'lucide-react';
+import { Activity, Container, FolderTree, GitBranch, LayoutDashboard, LayoutGrid, Terminal } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ServerView } from '../../../shared/servers';
 import { Countdown } from '../components/Countdown';
 import { SeaMap } from '../components/SeaMap';
+import { ContainersWindow } from '../containers/ContainersWindow';
 import { DiskWindow } from '../disk/DiskWindow';
 import { ExplorerWindow } from '../explorer/ExplorerWindow';
+import { GitWindow } from '../git/GitWindow';
 import { between, play } from '../lib/motion';
 import { LoadWindow } from '../load/LoadWindow';
 import { TerminalWindow } from '../terminal/TerminalWindow';
 import { type Desk, deskOf, findDesk, frontOf } from './desks';
 import type { Place } from './Frame';
+import { TERMINAL_NAME } from '../lib/platform';
 import { type DeskWindow, type Placed, rectOf, type Size, WINDOWS } from './layout';
 import { playOpening, useFirstEntrance } from './opening';
 import { ServerPanel } from './ServerPanel';
@@ -36,7 +39,7 @@ export function ServerDesk({ server, onEdit, onLeave }: { server: ServerView; on
   return (
     <div className="place" ref={place}>
       <main className={`desk${desk ? ' free' : ''}`} ref={area}>
-        <SeaMap seed={server.fingerprint ?? server.id} />
+        <SeaMap seed={server.fingerprint ?? server.id} live />
         {desk && <Windows desk={desk} server={server} />}
         {needsPerson && (desk ? <div className="over">{panel}</div> : panel)}
       </main>
@@ -45,8 +48,11 @@ export function ServerDesk({ server, onEdit, onLeave }: { server: ServerView; on
   );
 }
 
-const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: 'PowerShell', load: 'Нагрузка', disk: 'Карта диска' };
-const ICONS = { explorer: FolderTree, terminal: Terminal, load: Activity, disk: LayoutDashboard };
+const NAMES: Record<DeskWindow, string> = { explorer: 'Проводник', terminal: TERMINAL_NAME, load: 'Нагрузка', disk: 'Карта диска', containers: 'Контейнеры', git: 'Git' };
+/* 5 раскладывает окна с первой версии, поэтому новые окна идут дальше. */
+const KEYS: Record<DeskWindow, number> = { explorer: 1, terminal: 2, load: 3, disk: 4, containers: 6, git: 7 };
+const TIDY = 5;
+const ICONS = { explorer: FolderTree, terminal: Terminal, load: Activity, disk: LayoutDashboard, containers: Container, git: GitBranch };
 
 function Windows({ desk, server }: { desk: Desk; server: ServerView }) {
   const area = useRef<HTMLDivElement>(null);
@@ -66,11 +72,11 @@ function Windows({ desk, server }: { desk: Desk; server: ServerView }) {
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => {
       if (!event.ctrlKey || !event.shiftKey || event.altKey || document.querySelector('dialog[open]')) return;
-      const index = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(event.code);
-      if (index < 0) return;
+      const key = Number(/^Digit([1-7])$/.exec(event.code)?.[1]);
+      if (!key) return;
       event.preventDefault();
       event.stopPropagation();
-      const window = WINDOWS[index];
+      const window = WINDOWS.find((one) => KEYS[one] === key);
       if (window) desk.press(window);
       else desk.tidy();
     };
@@ -144,6 +150,7 @@ function Content({ place, desk, server }: { place: Place; desk: Desk; server: Se
           serverName={name}
           online={online}
           shell={facts?.shell ?? null}
+          elevated={server.elevated}
           tellsFolder={tellsFolder}
           onTerminal={(folder) => desk.openTerminalAt(folder)}
           onSuggest={(command) => desk.suggest(command)}
@@ -153,6 +160,10 @@ function Content({ place, desk, server }: { place: Place; desk: Desk; server: Se
       return <LoadWindow place={place} server={server} />;
     case 'disk':
       return <DiskWindow place={place} desk={desk} online={online} />;
+    case 'containers':
+      return <ContainersWindow place={place} desk={desk} serverId={server.id} serverName={name} online={online} />;
+    case 'git':
+      return <GitWindow place={place} desk={desk} serverId={server.id} online={online} />;
     case 'terminal':
       return (
         <TerminalWindow
@@ -205,7 +216,7 @@ function Dock({ server, desk }: { server: ServerView; desk: Desk | null }) {
           </button>
         )}
         {desk && state.kind === 'online' && (
-          <button type="button" className="btn small" aria-label="Разложить окна" title="Разложить окна, Ctrl+Shift+5" onClick={() => desk.tidy()}>
+          <button type="button" className="btn small" aria-label="Разложить окна" title={`Разложить окна, Ctrl+Shift+${TIDY}`} onClick={() => desk.tidy()}>
             <LayoutGrid className="i" aria-hidden="true" />
             <span className="long">Разложить окна</span>
           </button>
@@ -221,11 +232,11 @@ function Berths({ desk }: { desk: Desk }) {
   const front = frontOf(layout);
   return (
     <div className="berths" role="group" aria-label="Окна">
-      {WINDOWS.map((window, index) => {
+      {WINDOWS.map((window) => {
         const Icon = ICONS[window];
         const { shown } = layout.windows[window];
         return (
-          <button key={window} id={`berth-${window}`} type="button" className={`berth ${shown}${front === window ? ' front' : ''}`} aria-pressed={shown === 'open'} aria-label={NAMES[window]} title={`${NAMES[window]}, Ctrl+Shift+${index + 1}`} onClick={() => desk.press(window)}>
+          <button key={window} id={`berth-${window}`} type="button" className={`berth ${shown}${front === window ? ' front' : ''}`} aria-pressed={shown === 'open'} aria-label={NAMES[window]} title={`${NAMES[window]}, Ctrl+Shift+${KEYS[window]}`} onClick={() => desk.press(window)}>
             <Icon className="i" aria-hidden="true" />
             <span className="long">{NAMES[window]}</span>
           </button>

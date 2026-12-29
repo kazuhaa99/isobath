@@ -1,0 +1,64 @@
+/* Контейнеры */
+.boxes-in { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.boxes-list { flex: 1 1 50%; min-height: 0; overflow: auto; padding: 0 0 8px; display: flex; flex-direction: column; }
+.boxes-sum { padding: 10px 16px 6px; color: var(--ink-2); }
+.boxes-list h3 { padding: 12px 16px 4px; font-size: 13px; line-height: 20px; font-weight: 600; }
+.boxes-list ul { margin: 0; padding: 0; list-style: none; }
+.box { position: relative; display: flex; align-items: center; border-top: 1px solid var(--line); }
+.box:hover { background: var(--surface-2); }
+.box.on { background: var(--action-soft); }
+.box-main { flex: 1; min-width: 0; min-height: 52px; display: grid; grid-template-columns: 8px minmax(0, 1.2fr) minmax(0, 1fr) 72px; gap: 12px; align-items: center; padding: 6px 8px 6px 16px; }
+.box-main:focus-visible { outline-offset: -2px; }
+.box-name, .box-state { min-width: 0; display: grid; }
+.box-name b { font-weight: 600; }
+.box small { font-size: 12px; line-height: 16px; }
+.box .hot { color: var(--warn); font-weight: 500; }
+.box-use { display: grid; text-align: end; }
+.box-acts { flex: none; width: 68px; display: flex; justify-content: flex-end; gap: 4px; padding-inline-end: 8px; }
+
+.journal { flex: 1 1 50%; min-height: 0; display: flex; flex-direction: column; background: var(--term); color: var(--term-ink); }
+.journal-bar { flex: none; height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--term-line); }
+.journal-bar b { min-width: 0; margin-inline-start: 4px; font-weight: 500; }
+.journal .btn, .journal .icon-btn { color: var(--term-dim); }
+.journal .btn:hover, .journal .icon-btn:hover { background: var(--fill-hover); color: var(--on-fill); }
+.journal :focus-visible { outline-color: var(--term-focus); outline-offset: -2px; }
+.journal pre { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 8px 16px; font: 400 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+@container (min-width: 900px) {
+  .boxes-in { flex-direction: row; }
+  .journal { border-inline-start: 1px solid var(--line-strong); }
+}
+@container (max-width: 480px) { .box-main { grid-template-columns: 8px minmax(0, 1fr) minmax(0, 1fr); } .box-use { display: none; } }
+
+/* Git */
+.git-in { flex: 1; min-height: 0; display: flex; }
+.repos { flex: none; width: 240px; display: flex; flex-direction: column; background: var(--surface-2); border-inline-end: 1px solid var(--line); }
+.repos-bar { flex: none; height: 40px; display: flex; align-items: center; padding: 0 8px 0 16px; }
+.repos ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0 8px 8px; list-style: none; }
+.repos li button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; }
+.repos li button:hover { background: var(--hover); }
+.repos li button[aria-current="true"] { background: var(--action-soft); }
+.repos b { font-weight: 500; }
+.repos .mono { max-width: 90px; color: var(--ink-2); }
+.repos small { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.repo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.repo-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+.repo-head .btn { margin-inline-start: 4px; }
+.repo-name { flex: 1; min-width: 0; display: grid; }
+.repo-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 16px; }
+.repo-body:focus-visible { outline-offset: -2px; }
+.repo-body section { margin-top: 16px; }
+.repo-body h3 { margin-bottom: 4px; font-size: 13px; line-height: 20px; font-weight: 600; }
+.repo-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.repo-state > span { display: inline-flex; align-items: center; gap: 4px; }
+.changes, .commits { margin: 0; padding: 0; list-style: none; }
+.changes li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; min-height: 24px; align-items: center; }
+/* История – линия с точками, как на схеме веток. */
+.commits li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 0 0 12px 20px; }
+.commits li::before { content: ""; position: absolute; left: 3.5px; top: 10px; bottom: -10px; width: 1px; background: var(--line-strong); }
+.commits li:last-child::before { display: none; }
+.commits li::after { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--c-system); }
+.commits li:first-child::after { background: var(--c-system); }
+.commits .subject { grid-column: 1 / -1; overflow-wrap: anywhere; user-select: text; }
+.commits small { font-size: 12px; line-height: 16px; }
+.ref { display: inline-block; margin-inline-end: 6px; padding: 0 6px; border-radius: 4px; background: var(--action-soft); color: var(--action-ink); }
+@container (max-width: 620px) { .repos { width: 176px; } .repos .mono { display: none; } }

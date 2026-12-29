@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { expect, type Running, test, type TestServer } from './app';
+import { expect, PASSWORD, type Running, test, type TestServer, writtenByApp } from './app';
 
 const SHOP = '/var/www/shop';
 
@@ -37,6 +37,42 @@ test.beforeEach(async ({ running, server, keyPath, data }) => {
   await mkdir(path.join(data, 'home', 'Downloads'));
   await running.addByKey(server, keyPath);
   await expect(running.page.getByRole('treeitem', { name: 'deploy' })).toBeVisible();
+});
+
+test('закрытая папка открывается через sudo, но только для чтения', async ({ page, server, data }) => {
+  await page.getByRole('button', { name: 'Корень диска' }).click();
+  await openItem(page, 'srv');
+  await openItem(page, 'closed');
+  await expect(page.getByText('Нет прав на эту папку')).toBeVisible();
+  await page.getByRole('button', { name: 'Открыть как администратор' }).click();
+  const field = page.getByLabel('Ваш пароль на сервере');
+  await field.fill('не тот');
+  await field.press('Enter');
+  await expect(page.getByText('sudo не принял этот пароль')).toBeVisible();
+  await field.fill(PASSWORD);
+  await field.press('Enter');
+  await expect(page.getByText('Права администратора')).toBeVisible();
+  await openItem(page, 'file');
+  await expect(page.locator('.cm-content')).toContainText('secret');
+  /* Сервер запущен с -R, а пароля нет ни в списке процессов, ни на диске компьютера. */
+  const processes = await server.exec('sh', '-c', 'ps -eo user,args');
+  expect(processes).toMatch(/root .*sftp-server -R/);
+  expect(processes).not.toContain(PASSWORD);
+  expect(await writtenByApp(data)).not.toContain(PASSWORD);
+
+  await page.getByRole('button', { name: 'Выключить' }).click();
+  await expect(page.getByText('Нет прав на этот файл')).toBeVisible();
+  await expect(page.getByText('secret', { exact: true })).toBeHidden();
+  await expect.poll(() => server.exec('sh', '-c', 'pgrep -fc "sftp-server -[R]" || true')).toBe('0');
+});
+
+test('если sudo не спрашивает пароль, закрытая папка открывается сразу', async ({ page, server }) => {
+  await server.exec('sh', '-c', 'echo "deploy ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/deploy');
+  await page.getByRole('button', { name: 'Корень диска' }).click();
+  await openItem(page, 'root');
+  await page.getByRole('button', { name: 'Открыть как администратор' }).click();
+  await expect(page.getByText('Права администратора')).toBeVisible();
+  await expect(page.getByRole('option', { name: '.bashrc' })).toBeVisible();
 });
 
 test('дерево раскрывается по одной папке, быстрые места – только настоящие', async ({ page }) => {
@@ -111,7 +147,7 @@ test('большой файл читается с начала, двоичный
   await expect(page.getByText(/Показано начало: 5 МБ из 5,\d МБ/)).toBeVisible();
   await page.getByRole('button', { name: 'Загрузить дальше' }).click();
   await expect(page.getByText(/Показано начало/)).toBeHidden();
-  await page.locator('.cm-content').press('Control+End');
+  await page.locator('.cm-content').press(process.platform === 'darwin' ? 'End' : 'Control+End');
   await expect(page.locator('.cm-content')).toContainText('запрос 89999 GET');
   await page.getByRole('button', { name: 'Назад' }).click();
 

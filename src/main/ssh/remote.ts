@@ -24,6 +24,31 @@ export function runText(client: Client, script: string, timeout = 10_000, limit 
   });
 }
 
+/** Выполняет готовую команду и возвращает код вместе с выводом. Код пуст, если она не успела или оборвалась. */
+export function runCommand(client: Client, command: string, { input = null, timeout, limit }: { input?: string | null; timeout: number; limit: number }): Promise<{ code: number | null; out: string; said: string }> {
+  return new Promise((resolve, reject) => {
+    client.exec(command, (error, channel) => {
+      if (error) return reject(error);
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let said = '';
+      let code: number | null = null;
+      const timer = setTimeout(() => channel.destroy(), timeout);
+      channel.on('data', (chunk: Buffer) => {
+        if (size < limit) chunks.push(chunk.subarray(0, limit - size));
+        size += chunk.length;
+      });
+      channel.stderr.on('data', (chunk: Buffer) => { said = (said + chunk.toString('utf8')).slice(-4096); });
+      channel.on('exit', (exit: number | null) => { code = exit; });
+      channel.on('close', () => {
+        clearTimeout(timer);
+        resolve({ code, out: Buffer.concat(chunks).toString('utf8'), said });
+      });
+      channel.end(input === null ? '' : `${input}\n`);
+    });
+  });
+}
+
 /* sudo здесь не запускается: смотрим только, есть ли он и входит ли пользователь в нужную группу. */
 const FACTS = `
 echo "os=$(uname -s 2>/dev/null)"

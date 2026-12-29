@@ -15,6 +15,15 @@ const api: IsobathApi = {
   app: {
     info: () => ipcRenderer.invoke(Channel.appInfo),
   },
+  appearance: {
+    get: () => ipcRenderer.invoke(Channel.appearanceGet),
+    set: (value) => ipcRenderer.invoke(Channel.appearanceSet, value),
+  },
+  update: {
+    state: () => ipcRenderer.invoke(Channel.updateState),
+    apply: () => ipcRenderer.invoke(Channel.updateApply),
+    onChanged: (listener) => subscribe(Channel.updateChanged, listener),
+  },
   clipboard: {
     readText: () => ipcRenderer.invoke(Channel.clipboardRead),
     writeText: (text) => ipcRenderer.invoke(Channel.clipboardWrite, text),
@@ -46,6 +55,21 @@ const api: IsobathApi = {
     open: (serverId, path, whole) => ipcRenderer.invoke(Channel.filesOpen, serverId, path, whole),
     more: (serverId, path, from, encoding) => ipcRenderer.invoke(Channel.filesMore, serverId, path, from, encoding),
     owner: (serverId, path) => ipcRenderer.invoke(Channel.filesOwner, serverId, path),
+    raise: (serverId, password) => ipcRenderer.invoke(Channel.filesRaise, serverId, password),
+    lower: (serverId) => ipcRenderer.invoke(Channel.filesLower, serverId),
+  },
+  containers: {
+    watch: (serverId, on) => ipcRenderer.send(Channel.containersWatch, serverId, on),
+    onView: (listener) => subscribe(Channel.containersView, listener),
+    raise: (serverId, password) => ipcRenderer.invoke(Channel.containersRaise, serverId, password),
+    lower: (serverId) => ipcRenderer.invoke(Channel.containersLower, serverId),
+    act: (serverId, id, action) => ipcRenderer.invoke(Channel.containersAct, serverId, id, action),
+    logs: (serverId, id) => ipcRenderer.invoke(Channel.containersLogs, serverId, id),
+  },
+  git: {
+    list: (serverId) => ipcRenderer.invoke(Channel.gitList, serverId),
+    details: (serverId, path) => ipcRenderer.invoke(Channel.gitDetails, serverId, path),
+    sync: (serverId, path, what) => ipcRenderer.invoke(Channel.gitSync, serverId, path, what),
   },
   disk: {
     info: (serverId) => ipcRenderer.invoke(Channel.diskInfo, serverId),
